@@ -1,0 +1,558 @@
+const SHEET_NAME = 'BuyBackBatches';
+const HEADERS = [
+  'id', 'inputDate', 'farmerName', 'batchNumber', 'brand', 'inputChicks',
+  'catchingDate', 'catchingBirds', 'mortalityBird', 'fcr', 'netWeight',
+  'averageWeight', 'feedBagsPer1000', 'totalFeedBagQuantity', 'mortalityRate',
+];
+const KPI_STANDARD_HEADERS = ['metricKey', 'standard', 'standardRate', 'updatedAt'];
+const KPI_METRIC_KEYS = ['fcr', 'averageWeight', 'mortalityRate', 'pefPassRate'];
+
+function setup() {
+  const spreadsheetId = PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
+  if (!spreadsheetId) throw new Error('Set SPREADSHEET_ID in Project Settings > Script properties first.');
+  const spreadsheet = SpreadsheetApp.openById(spreadsheetId);
+  let sheet = spreadsheet.getSheetByName(SHEET_NAME);
+  if (!sheet) sheet = spreadsheet.insertSheet(SHEET_NAME);
+  if (sheet.getLastRow() === 0) sheet.appendRow(HEADERS);
+  else ensureMortalityRateHeader(sheet);
+  ensureKpiStandardsSheet(spreadsheet);
+}
+
+/**
+ * One-time maintenance helper for BuyBackBatches. Run manually from the Apps
+ * Script editor only when you want to compact completely empty rows between
+ * saved records. It keeps rows with any value or formula in columns A:O.
+ */
+function removeEmptyBuyBackRows() {
+  const spreadsheetId = PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
+  if (!spreadsheetId) throw new Error('Set SPREADSHEET_ID in Project Settings > Script properties first.');
+  const sheet = SpreadsheetApp.openById(spreadsheetId).getSheetByName(SHEET_NAME);
+  if (!sheet) throw new Error('The BuyBackBatches tab was not found.');
+
+  const lastRow = sheet.getLastRow();
+  if (lastRow < 2) return 0;
+  const dataRange = sheet.getRange(2, 1, lastRow - 1, HEADERS.length);
+  const values = dataRange.getValues();
+  const formulas = dataRange.getFormulas();
+  const emptyRows = [];
+
+  values.forEach((row, index) => {
+    const hasValue = row.some((value) => value !== '' && value !== null);
+    const hasFormula = formulas[index].some((formula) => formula !== '');
+    if (!hasValue && !hasFormula) emptyRows.push(index + 2);
+  });
+
+  // Delete bottom-up in contiguous groups so earlier row numbers stay valid.
+  let removed = 0;
+  for (let index = emptyRows.length - 1; index >= 0;) {
+    const endRow = emptyRows[index];
+    let startRow = endRow;
+    index -= 1;
+    while (index >= 0 && emptyRows[index] === startRow - 1) {
+      startRow = emptyRows[index];
+      index -= 1;
+    }
+    const count = endRow - startRow + 1;
+    sheet.deleteRows(startRow, count);
+    removed += count;
+  }
+  console.log('Removed ' + removed + ' completely empty BuyBackBatches rows.');
+  return removed;
+}
+
+function doPost(event) {
+  const lock = LockService.getScriptLock();
+  try {
+    const body = JSON.parse(event.postData.contents || '{}');
+    const expectedKey = PropertiesService.getScriptProperties().getProperty('API_KEY');
+    if (!expectedKey || body.key !== expectedKey) return json({ ok: false, error: 'Unauthorized.' });
+    const spreadsheetId = PropertiesService.getScriptProperties().getProperty('SPREADSHEET_ID');
+    if (!spreadsheetId) throw new Error('SPREADSHEET_ID is not configured.');
+    const spreadsheet = SpreadsheetApp.openById(spreadsheetId);
+    const sheet = spreadsheet.getSheetByName(SHEET_NAME);
+    if (!sheet) throw new Error('Run setup() before using the app.');
+
+    if (body.action === 'breakdownList') {
+      const breakdownSheet = spreadsheet.getSheetByName('CatchingBreakdown');
+      if (!breakdownSheet) throw new Error('The CatchingBreakdown tab was not found in the Google Sheet.');
+      return json({ ok: true, breakdownRows: readCatchingBreakdown(breakdownSheet) });
+    }
+
+    if (body.action === 'kpiSummaryList') {
+      const kpiSheet = spreadsheet.getSheetByName('KPI-Summary');
+      if (!kpiSheet) throw new Error('The KPI-Summary tab was not found in the Google Sheet.');
+      return json({ ok: true, kpiSummaryRows: readKpiSummary(kpiSheet) });
+    }
+
+    if (body.action === 'kpiDashboard') {
+      ensureMortalityRateHeader(sheet);
+      const month = String(body.month ?? '').trim();
+      return json({ ok: true, ...readKpiDashboard(spreadsheet, sheet, month) });
+    }
+
+    if (body.action === 'kpiStandardsGet') {
+      const standardsSheet = ensureKpiStandardsSheet(spreadsheet);
+      return json({ ok: true, kpiStandards: readKpiStandards(standardsSheet) });
+    }
+
+    if (body.action === 'kpiBatchPassSummaryList') {
+      const standardsSheet = ensureKpiStandardsSheet(spreadsheet);
+      const standards = readKpiStandards(standardsSheet);
+      const month = String(body.month ?? '').trim();
+      if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new Error('Provide a valid KPI month in YYYY-MM format.');
+      const breakdownSheet = standards.pefPassRate.standard === null ? null : spreadsheet.getSheetByName('CatchingBreakdown');
+      if (standards.pefPassRate.standard !== null && !breakdownSheet) throw new Error('The CatchingBreakdown tab was not found in the Google Sheet.');
+      return json({
+        ok: true,
+        kpiBatchPassSummaries: readKpiBatchPassSummaries(sheet, standards, breakdownSheet, month),
+      });
+    }
+
+    if (body.action === 'kpiStandardSave') {
+      lock.waitLock(10000);
+      const standards = saveKpiStandard(spreadsheet, body.metricKey, body.standard, body.standardRate);
+      return json({ ok: true, kpiStandards: standards });
+    }
+
+    if (body.action === 'list') {
+      ensureMortalityRateHeader(sheet);
+      const lastRow = sheet.getLastRow();
+      const rows = lastRow < 2 ? [] : sheet.getRange(2, 1, lastRow - 1, HEADERS.length).getValues();
+      // Drop blank and incomplete spreadsheet rows before serializing the
+      // response. This keeps manually inserted empty rows out of the app and
+      // avoids sending hundreds of empty records over the network.
+      const batches = rows
+        .filter(isCompleteBatchRow)
+        .map(rowToBatch)
+        .sort((a, b) => b.inputDate.localeCompare(a.inputDate));
+      return json({ ok: true, batches });
+    }
+
+    lock.waitLock(10000);
+    if (body.action === 'create') {
+      ensureMortalityRateHeader(sheet);
+      const batch = body.batch;
+      const lastRow = sheet.getLastRow();
+      const existing = lastRow < 2 ? [] : sheet.getRange(2, 2, lastRow - 1, 3).getValues();
+      const duplicate = existing.some((row) => asIsoDate(row[0]) === String(batch.inputDate)
+        && String(row[2]).trim().toLocaleUpperCase() === String(batch.batchNumber).trim().toLocaleUpperCase());
+      if (duplicate) return json({ ok: false, code: 'duplicate', error: 'A batch with this input date and batch number already exists.' });
+      const id = Utilities.getUuid();
+      const saved = Object.assign({}, batch, { id });
+      sheet.appendRow(batchToRow(saved));
+      return json({ ok: true, batch: saved });
+    }
+    if (body.action === 'update') {
+      ensureMortalityRateHeader(sheet);
+      const batch = body.batch;
+      const ids = sheet.getLastRow() < 2 ? [] : sheet.getRange(2, 1, sheet.getLastRow() - 1, 1).getDisplayValues().flat();
+      const index = ids.indexOf(String(batch.id));
+      if (index < 0) return json({ ok: true });
+      const rowNumber = index + 2;
+      const current = rowToBatch(sheet.getRange(rowNumber, 1, 1, HEADERS.length).getValues()[0]);
+      const catchingBirds = Number(batch.catchingBirds);
+      const mortalityBird = Number(batch.mortalityBird);
+      const totalInputBirds = catchingBirds + mortalityBird;
+      const saved = Object.assign({}, current, batch, {
+        // Stored as a fraction: the column is percent-formatted (0.017 shows as 1.70%).
+        mortalityRate: totalInputBirds > 0 ? mortalityBird / totalInputBirds : 0,
+      });
+      sheet.getRange(rowNumber, 1, 1, HEADERS.length).setValues([batchToRow(saved)]);
+      sheet.getRange(rowNumber, HEADERS.indexOf('mortalityRate') + 1).setNumberFormat('0.00%');
+      return json({ ok: true, batch: saved });
+    }
+    return json({ ok: false, error: 'Unknown action.' });
+  } catch (error) {
+    return json({ ok: false, error: String(error) });
+  } finally {
+    if (lock.hasLock()) lock.releaseLock();
+  }
+}
+
+function readCatchingBreakdown(sheet) {
+  const lastRow = sheet.getLastRow();
+  const lastColumn = sheet.getLastColumn();
+  const values = lastRow < 1 || lastColumn < 1 ? [] : sheet.getRange(1, 1, lastRow, lastColumn).getValues();
+  if (values.length < 2) return [];
+  const headers = values[0].map(normalizeHeader);
+  const column = (name, ...aliases) => {
+    const candidates = [name, ...aliases].map(normalizeHeader);
+    return headers.findIndex((header) => candidates.includes(header));
+  };
+  const columns = {
+    date: column('Date'),
+    type: column('Type'),
+    farmerName: column('Farmer Name', 'Farmer'),
+    batchNumber: column('Batch No', 'Batch Number'),
+    customerName: column('Customer Name', 'Customer'),
+    billNo: column('Bill No', 'Bill Number'),
+    disableNob: column('Disable NOB', 'Disabled NOB'),
+    disableWeight: column('Disable Weight', 'Disabled Weight'),
+    disablePrice: column('Disable Price', 'Disabled Price'),
+    healthyNob: column('Healthy NOB'),
+    healthyWeight: column('Healthy Weight'),
+    healthyAverageWeight: column('Healthy Avg Weight', 'Healthy Average Weight'),
+    healthyPrice: column('Healthy Price'),
+    healthyAmount: column('Healthy Amount'),
+    totalNob: column('Total NOB'),
+    age: column('Age'),
+    ageTotalNob: column('Age*Total NOB', 'Age Total NOB'),
+  };
+  if (columns.batchNumber < 0 || columns.healthyNob < 0 || columns.disableNob < 0 || columns.totalNob < 0 || columns.age < 0 || columns.ageTotalNob < 0) {
+    throw new Error('CatchingBreakdown needs Batch No, Healthy NOB, Disable NOB, Total NOB, Age and Age*Total NOB columns in row 1.');
+  }
+
+  return values.slice(1)
+    .filter((row) => String(row[columns.batchNumber] ?? '').trim() !== '')
+    .map((row) => {
+      const healthyNob = numericCell(row, columns.healthyNob);
+      const disableNob = numericCell(row, columns.disableNob);
+      const totalValue = columns.totalNob < 0 ? '' : row[columns.totalNob];
+      const totalNob = totalValue === '' || totalValue === null ? healthyNob + disableNob : numericCell(row, columns.totalNob);
+      const dateValue = columns.date < 0 ? '' : row[columns.date];
+      return {
+        date: dateValue instanceof Date ? asIsoDate(dateValue) : String(dateValue ?? '').slice(0, 10),
+        type: stringCell(row, columns.type),
+        farmerName: stringCell(row, columns.farmerName),
+        batchNumber: stringCell(row, columns.batchNumber).trim(),
+        customerName: stringCell(row, columns.customerName),
+        billNo: stringCell(row, columns.billNo),
+        disableNob,
+        disableWeight: numericCell(row, columns.disableWeight),
+        disablePrice: numericCell(row, columns.disablePrice),
+        healthyNob,
+        healthyWeight: numericCell(row, columns.healthyWeight),
+        healthyAverageWeight: numericCell(row, columns.healthyAverageWeight),
+        healthyPrice: numericCell(row, columns.healthyPrice),
+        healthyAmount: numericCell(row, columns.healthyAmount),
+        totalNob,
+        age: columns.age < 0 ? null : numericCell(row, columns.age),
+        ageTotalNob: columns.ageTotalNob < 0 ? null : numericCell(row, columns.ageTotalNob),
+      };
+    });
+}
+
+function readKpiSummary(sheet) {
+  const lastRow = sheet.getLastRow();
+  // KPI fields are defined in A:I. Ignore stray data or formatting to the
+  // right of the summary columns so a distant cell cannot inflate this read.
+  const values = lastRow < 1 ? [] : sheet.getRange(1, 1, lastRow, 9).getValues();
+  if (values.length < 2) return [];
+  const headers = values[0].map(normalizeHeader);
+  const column = (...names) => headers.findIndex((header) => names.map(normalizeHeader).includes(header));
+  const monthColumn = column('Month', 'Date', 'Period');
+  const percentColumns = {
+    averageWeight: 6,
+    fcr: 7,
+    mortalityRate: 8,
+  };
+  const expectedPercentHeaders = [
+    [percentColumns.averageWeight, 'averageWeight %'],
+    [percentColumns.fcr, 'fcr %'],
+    [percentColumns.mortalityRate, 'mortalityRate %'],
+  ];
+  if (expectedPercentHeaders.some(([index, name]) => headers[index] !== normalizeHeader(name))) {
+    throw new Error('KPI-Summary needs G: averageWeight %, H: fcr %, and I: mortalityRate % columns.');
+  }
+  const columns = {
+    month: monthColumn < 0 ? 0 : monthColumn,
+    // Read the pass-rate fields from percentage columns G:I, not raw columns B:D.
+    fcr: percentColumns.fcr,
+    averageWeight: percentColumns.averageWeight,
+    mortalityRate: percentColumns.mortalityRate,
+    pefPassRate: 5,
+  };
+  return values.slice(1)
+    .map((row) => ({
+      month: monthCell(row[columns.month]),
+      fcr: nullableNumericCell(row[columns.fcr]),
+      averageWeight: nullableNumericCell(row[columns.averageWeight]),
+      mortalityRate: nullableNumericCell(row[columns.mortalityRate]),
+      pefPassRate: nullableNumericCell(row[columns.pefPassRate]),
+    }))
+    .filter((row) => /^\d{4}-\d{2}$/.test(row.month));
+}
+
+function ensureKpiStandardsSheet(spreadsheet) {
+  let sheet = spreadsheet.getSheetByName('KPI-Standards');
+  if (!sheet) sheet = spreadsheet.insertSheet('KPI-Standards');
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(KPI_STANDARD_HEADERS);
+  } else {
+    const width = Math.max(4, sheet.getLastColumn());
+    const headers = sheet.getRange(1, 1, 1, width).getDisplayValues()[0].map(normalizeHeader);
+    if (headers[0] !== normalizeHeader('metricKey') || headers[1] !== normalizeHeader('standard')) {
+      throw new Error('KPI-Standards needs metricKey, standard, standardRate and updatedAt columns in row 1.');
+    }
+    if (headers[2] === normalizeHeader('updatedAt')) sheet.insertColumnBefore(3);
+    else if (headers[2] && headers[2] !== normalizeHeader('standardRate')) throw new Error('KPI-Standards column C must be standardRate.');
+    sheet.getRange(1, 3).setValue('standardRate');
+    sheet.getRange(1, 4).setValue('updatedAt');
+  }
+  return sheet;
+}
+
+function readKpiStandards(sheet) {
+  const standards = {
+    fcr: { standard: null, standardRate: null },
+    averageWeight: { standard: null, standardRate: null },
+    mortalityRate: { standard: null, standardRate: null },
+    pefPassRate: { standard: null, standardRate: null },
+  };
+  if (sheet.getLastRow() < 2) return standards;
+  const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 3).getValues();
+  rows.forEach((row) => {
+    const metricKey = String(row[0] ?? '').trim();
+    if (KPI_METRIC_KEYS.includes(metricKey)) {
+      standards[metricKey] = {
+        standard: nullableNumericCell(row[1]),
+        standardRate: nullableNumericCell(row[2]),
+      };
+    }
+  });
+  return standards;
+}
+
+function saveKpiStandard(spreadsheet, metricKey, standard, standardRate) {
+  const key = String(metricKey ?? '').trim();
+  const value = Number(standard);
+  const rate = Number(standardRate);
+  if (!KPI_METRIC_KEYS.includes(key)
+    || !Number.isFinite(value) || value < 0
+    || !Number.isFinite(rate) || rate < 0) {
+    throw new Error('Provide a valid KPI metric, standard and standard rate.');
+  }
+  const sheet = ensureKpiStandardsSheet(spreadsheet);
+  const lastRow = sheet.getLastRow();
+  const keys = lastRow < 2 ? [] : sheet.getRange(2, 1, lastRow - 1, 1).getDisplayValues().flat();
+  const existingIndex = keys.indexOf(key);
+  const updatedAt = new Date();
+  if (existingIndex < 0) sheet.appendRow([key, value, rate, updatedAt]);
+  else sheet.getRange(existingIndex + 2, 2, 1, 3).setValues([[value, rate, updatedAt]]);
+  return readKpiStandards(sheet);
+}
+
+function readKpiDashboard(spreadsheet, batchSheet, requestedMonth) {
+  const summarySheet = spreadsheet.getSheetByName('KPI-Summary');
+  if (!summarySheet) throw new Error('The KPI-Summary tab was not found in the Google Sheet.');
+  const standardsSheet = ensureKpiStandardsSheet(spreadsheet);
+  const kpiSummaryRows = readKpiSummary(summarySheet).sort((a, b) => b.month.localeCompare(a.month));
+  const kpiStandards = readKpiStandards(standardsSheet);
+  const month = /^\d{4}-(0[1-9]|1[0-2])$/.test(requestedMonth)
+    ? requestedMonth
+    : (kpiSummaryRows[0]?.month ?? '');
+  let kpiBatchPassSummaries = emptyKpiBatchPassSummaries();
+  const hasStandards = Object.keys(kpiStandards).some((key) => kpiStandards[key].standard !== null);
+  if (month && hasStandards) {
+    const breakdownSheet = kpiStandards.pefPassRate.standard === null ? null : spreadsheet.getSheetByName('CatchingBreakdown');
+    if (kpiStandards.pefPassRate.standard !== null && !breakdownSheet) throw new Error('The CatchingBreakdown tab was not found in the Google Sheet.');
+    kpiBatchPassSummaries = readKpiBatchPassSummaries(batchSheet, kpiStandards, breakdownSheet, month);
+  }
+  return { month, kpiSummaryRows, kpiStandards, kpiBatchPassSummaries };
+}
+
+function readKpiBatchPassSummaries(batchSheet, standards, breakdownSheet, selectedMonth) {
+  const lastRow = batchSheet.getLastRow();
+  // BuyBackBatches metrics used by this calculation end in column O.
+  const values = lastRow < 1 ? [] : batchSheet.getRange(1, 1, lastRow, 15).getValues();
+  const headers = (values[0] || []).map(normalizeHeader);
+  const expectedHeaders = [
+    [1, 'inputDate'],
+    [3, 'batchNumber'],
+    [5, 'inputChicks'],
+    [6, 'catchingDate'],
+    [7, 'catchingBirds'],
+    [9, 'fcr'],
+    [11, 'averageWeight'],
+    [14, 'mortalityRate'],
+  ];
+  if (expectedHeaders.some(([index, name]) => headers[index] !== normalizeHeader(name))) {
+    throw new Error('BuyBackBatches needs inputDate in B, batchNumber in D, inputChicks in F, catchingDate in G, catchingBirds in H, fcr in J, averageWeight in L and mortalityRate in O.');
+  }
+
+  const batchMetrics = breakdownSheet ? buildBatchMetricsByNumber(readCatchingBreakdown(breakdownSheet)) : {};
+  const summaries = {
+    fcr: emptyBatchPassSummary(),
+    averageWeight: emptyBatchPassSummary(),
+    mortalityRate: emptyBatchPassSummary(),
+    pefPassRate: emptyBatchPassSummary(),
+  };
+  const metrics = [
+    { key: 'fcr', column: 9, direction: 'lower' },
+    { key: 'averageWeight', column: 11, direction: 'higher' },
+    { key: 'mortalityRate', column: 14, direction: 'lower' },
+  ];
+
+  values.slice(1).forEach((row) => {
+    if (String(row[3] ?? '').trim() === '') return;
+    if (monthCell(row[6]) !== selectedMonth) return;
+    metrics.forEach((metric) => {
+      const summary = summaries[metric.key];
+      const standard = standards[metric.key].standard;
+      // Compare in the sheet's stored units. Percentage-formatted cells are
+      // stored as fractions (for example 4% is 0.04), so the standard must use
+      // the same value entered in the KPI-Standards sheet.
+      const actual = nullableNumericCell(row[metric.column]);
+
+      // Exclude batches that cannot be evaluated; the chart shows pass/fail only.
+      if (standard === null || actual === null) return;
+      summary.total += 1;
+      if (metric.direction === 'lower' ? actual <= standard : actual >= standard) {
+        summary.passed += 1;
+      } else {
+        summary.failed += 1;
+      }
+    });
+
+    const pefStandard = standards.pefPassRate.standard;
+    const calculatedPef = calculateBatchPef(row, batchMetrics[normalizeBatchNumber(row[3])]);
+    if (pefStandard !== null && calculatedPef !== null) {
+      const summary = summaries.pefPassRate;
+      summary.total += 1;
+      if (calculatedPef >= pefStandard) summary.passed += 1;
+      else summary.failed += 1;
+    }
+  });
+
+  return summaries;
+}
+
+function buildBatchMetricsByNumber(breakdownRows) {
+  const totals = {};
+  breakdownRows.forEach((row) => {
+    const key = normalizeBatchNumber(row.batchNumber);
+    const age = nullableNumericCell(row.age);
+    const totalNob = nullableNumericCell(row.totalNob);
+    if (!key || totalNob === null || totalNob <= 0) return;
+    const entry = totals[key] || { ageNob: 0, ageWeight: 0, totalNob: 0 };
+    entry.totalNob += totalNob;
+    if (age === null || age < 0) {
+      totals[key] = entry;
+      return;
+    }
+    const ageTotal = nullableNumericCell(row.ageTotalNob);
+    entry.ageNob += ageTotal !== null && ageTotal > 0 ? ageTotal : age * totalNob;
+    entry.ageWeight += totalNob;
+    totals[key] = entry;
+  });
+  const metrics = {};
+  Object.keys(totals).forEach((key) => {
+    metrics[key] = {
+      averageAge: totals[key].ageWeight > 0 ? totals[key].ageNob / totals[key].ageWeight : null,
+      catchingBirds: totals[key].totalNob,
+    };
+  });
+  return metrics;
+}
+
+function normalizeBatchNumber(value) {
+  return String(value ?? '').trim().toLocaleUpperCase().replace(/\s+/g, '');
+}
+
+function calculateBatchPef(row, batchMetrics) {
+  const inputChicks = nullableNumericCell(row[5]);
+  const catchingBirds = nullableNumericCell(row[7]) ?? batchMetrics?.catchingBirds ?? null;
+  const fcr = nullableNumericCell(row[9]);
+  const averageWeight = nullableNumericCell(row[11]);
+  const ageDays = batchMetrics?.averageAge;
+  if (ageDays === null || ageDays === undefined || ageDays <= 0
+    || inputChicks === null || inputChicks <= 0 || catchingBirds === null
+    || fcr === null || fcr <= 0 || averageWeight === null || averageWeight <= 0) return null;
+  const livability = catchingBirds / inputChicks * 100;
+  const pef = livability * averageWeight * 100 / (ageDays * fcr);
+  return Number.isFinite(pef) ? pef : null;
+}
+
+function emptyBatchPassSummary() {
+  return { passed: 0, failed: 0, total: 0 };
+}
+
+function emptyKpiBatchPassSummaries() {
+  return {
+    fcr: emptyBatchPassSummary(),
+    averageWeight: emptyBatchPassSummary(),
+    mortalityRate: emptyBatchPassSummary(),
+    pefPassRate: emptyBatchPassSummary(),
+  };
+}
+
+function monthCell(value) {
+  if (value instanceof Date) return Utilities.formatDate(value, Session.getScriptTimeZone(), 'yyyy-MM');
+  const text = String(value ?? '').trim();
+  const isoMonth = text.match(/^(\d{4}-\d{2})/);
+  if (isoMonth) return isoMonth[1];
+  const date = new Date(text);
+  return Number.isNaN(date.getTime()) ? '' : Utilities.formatDate(date, Session.getScriptTimeZone(), 'yyyy-MM');
+}
+
+function nullableNumericCell(value) {
+  if (value === '' || value === null || value === undefined) return null;
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  const parsed = Number(String(value).replace(/,/g, '').replace(/%/g, '').trim());
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+function normalizeHeader(value) {
+  return String(value ?? '').toLocaleUpperCase().replace(/[^A-Z0-9]/g, '');
+}
+
+function numericCell(row, index) {
+  if (index < 0) return 0;
+  const value = row[index];
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+  const parsed = Number(String(value ?? '').replace(/,/g, '').trim());
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
+function stringCell(row, index) {
+  return index < 0 ? '' : String(row[index] ?? '').trim();
+}
+
+function ensureMortalityRateHeader(sheet) {
+  const column = HEADERS.indexOf('mortalityRate') + 1;
+  const header = String(sheet.getRange(1, column).getDisplayValue() || '').trim();
+  if (!header) {
+    sheet.getRange(1, column).setValue('mortalityRate');
+    return;
+  }
+  if (normalizeHeader(header) !== normalizeHeader('mortalityRate')) {
+    throw new Error('The BuyBackBatches sheet needs a mortalityRate header in column O.');
+  }
+}
+
+function batchToRow(batch) {
+  return HEADERS.map((key) => batch[key] === undefined || batch[key] === null ? '' : batch[key]);
+}
+
+function rowToBatch(row) {
+  const value = {};
+  HEADERS.forEach((key, index) => value[key] = row[index] === '' ? null : row[index]);
+  value.id = String(value.id);
+  value.inputDate = asIsoDate(value.inputDate);
+  value.catchingDate = value.catchingDate ? asIsoDate(value.catchingDate) : undefined;
+  ['inputChicks', 'catchingBirds', 'mortalityBird'].forEach((key) => { if (value[key] !== null) value[key] = Number(value[key]); });
+  ['fcr', 'netWeight', 'averageWeight', 'feedBagsPer1000', 'totalFeedBagQuantity', 'mortalityRate'].forEach((key) => { if (value[key] !== null) value[key] = Number(value[key]); });
+  return value;
+}
+
+function isCompleteBatchRow(row) {
+  const inputChicks = Number(row[5]);
+  return Boolean(
+    String(row[1] ?? '').trim()
+    && String(row[2] ?? '').trim()
+    && String(row[3] ?? '').trim()
+    && String(row[4] ?? '').trim()
+    && row[5] !== ''
+    && Number.isFinite(inputChicks)
+    && inputChicks > 0
+  );
+}
+
+function asIsoDate(value) {
+  if (value instanceof Date) return Utilities.formatDate(value, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+  return String(value).slice(0, 10);
+}
+
+function json(value) {
+  return ContentService.createTextOutput(JSON.stringify(value)).setMimeType(ContentService.MimeType.JSON);
+}
