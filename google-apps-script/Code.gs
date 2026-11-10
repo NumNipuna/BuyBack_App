@@ -4,7 +4,7 @@ const HEADERS = [
   'catchingDate', 'catchingBirds', 'mortalityBird', 'fcr', 'netWeight',
   'averageWeight', 'feedBagsPer1000', 'totalFeedBagQuantity', 'mortalityRate',
 ];
-const KPI_STANDARD_HEADERS = ['metricKey', 'standard', 'standardRate', 'updatedAt'];
+const KPI_STANDARD_HEADERS = ['metricKey', 'standard', 'standardRate', 'updatedAt', 'status'];
 const KPI_METRIC_KEYS = ['fcr', 'averageWeight', 'mortalityRate', 'pefPassRate'];
 
 function setup() {
@@ -108,9 +108,15 @@ function doPost(event) {
       });
     }
 
+    if (body.action === 'kpiStatusSave') {
+      lock.waitLock(10000);
+      const standards = saveKpiStatus(spreadsheet, body.metricKey, body.active);
+      return json({ ok: true, kpiStandards: standards });
+    }
+
     if (body.action === 'kpiStandardSave') {
       lock.waitLock(10000);
-      const standards = saveKpiStandard(spreadsheet, body.metricKey, body.standard, body.standardRate);
+      const standards = saveKpiStandard(spreadsheet, body.metricKey, body.standard);
       return json({ ok: true, kpiStandards: standards });
     }
 
@@ -286,49 +292,70 @@ function ensureKpiStandardsSheet(spreadsheet) {
     }
     if (headers[2] === normalizeHeader('updatedAt')) sheet.insertColumnBefore(3);
     else if (headers[2] && headers[2] !== normalizeHeader('standardRate')) throw new Error('KPI-Standards column C must be standardRate.');
-    sheet.getRange(1, 3).setValue('standardRate');
-    sheet.getRange(1, 4).setValue('updatedAt');
+    // Only write headers that are not already correct; unconditional writes slow down every read.
+    if (sheet.getRange(1, 3).getDisplayValue() !== 'standardRate') sheet.getRange(1, 3).setValue('standardRate');
+    if (sheet.getRange(1, 4).getDisplayValue() !== 'updatedAt') sheet.getRange(1, 4).setValue('updatedAt');
+    // Column E holds the card's Active / Inactive status.
+    if (!String(sheet.getRange(1, 5).getDisplayValue() || '').trim()) sheet.getRange(1, 5).setValue('status');
   }
   return sheet;
 }
 
 function readKpiStandards(sheet) {
   const standards = {
-    fcr: { standard: null, standardRate: null },
-    averageWeight: { standard: null, standardRate: null },
-    mortalityRate: { standard: null, standardRate: null },
-    pefPassRate: { standard: null, standardRate: null },
+    fcr: { standard: null, active: true },
+    averageWeight: { standard: null, active: true },
+    mortalityRate: { standard: null, active: true },
+    pefPassRate: { standard: null, active: true },
   };
   if (sheet.getLastRow() < 2) return standards;
-  const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 3).getValues();
+  const rows = sheet.getRange(2, 1, sheet.getLastRow() - 1, 5).getValues();
   rows.forEach((row) => {
     const metricKey = String(row[0] ?? '').trim();
     if (KPI_METRIC_KEYS.includes(metricKey)) {
       standards[metricKey] = {
         standard: nullableNumericCell(row[1]),
-        standardRate: nullableNumericCell(row[2]),
+        // A blank status means Active so existing sheets keep working.
+        active: String(row[4] ?? '').trim().toLowerCase() !== 'inactive',
       };
     }
   });
   return standards;
 }
 
-function saveKpiStandard(spreadsheet, metricKey, standard, standardRate) {
+function saveKpiStandard(spreadsheet, metricKey, standard) {
   const key = String(metricKey ?? '').trim();
   const value = Number(standard);
-  const rate = Number(standardRate);
   if (!KPI_METRIC_KEYS.includes(key)
-    || !Number.isFinite(value) || value < 0
-    || !Number.isFinite(rate) || rate < 0) {
-    throw new Error('Provide a valid KPI metric, standard and standard rate.');
+    || !Number.isFinite(value) || value < 0) {
+    throw new Error('Provide a valid KPI metric and standard.');
   }
   const sheet = ensureKpiStandardsSheet(spreadsheet);
   const lastRow = sheet.getLastRow();
   const keys = lastRow < 2 ? [] : sheet.getRange(2, 1, lastRow - 1, 1).getDisplayValues().flat();
   const existingIndex = keys.indexOf(key);
   const updatedAt = new Date();
-  if (existingIndex < 0) sheet.appendRow([key, value, rate, updatedAt]);
-  else sheet.getRange(existingIndex + 2, 2, 1, 3).setValues([[value, rate, updatedAt]]);
+  if (existingIndex < 0) sheet.appendRow([key, value, '', updatedAt, 'Active']);
+  else {
+    sheet.getRange(existingIndex + 2, 2).setValue(value);
+    sheet.getRange(existingIndex + 2, 4).setValue(updatedAt);
+  }
+  return readKpiStandards(sheet);
+}
+
+function saveKpiStatus(spreadsheet, metricKey, active) {
+  const key = String(metricKey ?? '').trim();
+  if (!KPI_METRIC_KEYS.includes(key) || typeof active !== 'boolean') {
+    throw new Error('Provide a valid KPI metric and an Active/Inactive status.');
+  }
+  const sheet = ensureKpiStandardsSheet(spreadsheet);
+  const lastRow = sheet.getLastRow();
+  const keys = lastRow < 2 ? [] : sheet.getRange(2, 1, lastRow - 1, 1).getDisplayValues().flat();
+  const existingIndex = keys.indexOf(key);
+  const status = active ? 'Active' : 'Inactive';
+  const updatedAt = new Date();
+  if (existingIndex < 0) sheet.appendRow([key, '', '', updatedAt, status]);
+  else sheet.getRange(existingIndex + 2, 4, 1, 2).setValues([[updatedAt, status]]);
   return readKpiStandards(sheet);
 }
 

@@ -28,11 +28,12 @@ export type KpiSummaryRow = {
   pefPassRate: number | null;
 };
 export type KpiStandardKey = "fcr" | "averageWeight" | "mortalityRate" | "pefPassRate";
-export type KpiStandardValue = { standard: number | null; standardRate: number | null };
+// `active` is the card's Active / Inactive status; a missing value means Active.
+export type KpiStandardValue = { standard: number | null; active?: boolean };
 export type KpiStandards = Record<KpiStandardKey, KpiStandardValue>;
 export type KpiBatchPassSummary = { passed: number; failed: number; total: number };
 export type KpiBatchPassSummaries = Record<KpiStandardKey, KpiBatchPassSummary>;
-type SheetsAction = "list" | "create" | "update" | "breakdownList" | "kpiSummaryList" | "kpiStandardsGet" | "kpiStandardSave" | "kpiBatchPassSummaryList" | "kpiDashboard";
+type SheetsAction = "list" | "create" | "update" | "breakdownList" | "kpiSummaryList" | "kpiStandardsGet" | "kpiStandardSave" | "kpiStatusSave" | "kpiBatchPassSummaryList" | "kpiDashboard";
 type SheetsResponseWithBreakdown = SheetsResponse & {
   breakdownRows?: CatchingBreakdownRow[];
   kpiSummaryRows?: KpiSummaryRow[];
@@ -190,7 +191,7 @@ async function requestSheetsOnce(action: SheetsAction, batch: object | undefined
 }
 
 async function requestSheets(action: SheetsAction, batch?: object, details?: object): Promise<SheetsResponseWithBreakdown> {
-  const isRead = action !== "create" && action !== "update" && action !== "kpiStandardSave";
+  const isRead = action !== "create" && action !== "update" && action !== "kpiStandardSave" && action !== "kpiStatusSave";
   // Never retry writes: a retried create/update could be applied twice.
   const attempts = isRead ? READ_ATTEMPTS : 1;
   const timeoutMs = isRead ? READ_TIMEOUT_MS : WRITE_TIMEOUT_MS;
@@ -262,16 +263,23 @@ export async function getSheetKpiStandards(): Promise<KpiStandards> {
   return cachedRead("kpi-standards", async () => {
     const result = await requestSheets("kpiStandardsGet");
     return result.kpiStandards ?? {
-      fcr: { standard: null, standardRate: null },
-      averageWeight: { standard: null, standardRate: null },
-      mortalityRate: { standard: null, standardRate: null },
-      pefPassRate: { standard: null, standardRate: null },
+      fcr: { standard: null, active: true },
+      averageWeight: { standard: null, active: true },
+      mortalityRate: { standard: null, active: true },
+      pefPassRate: { standard: null, active: true },
     };
   });
 }
 
-export async function saveSheetKpiStandard(metricKey: KpiStandardKey, standard: number, standardRate: number): Promise<KpiStandards> {
-  const result = await requestSheets("kpiStandardSave", undefined, { metricKey, standard, standardRate });
+export async function saveSheetKpiStatus(metricKey: KpiStandardKey, active: boolean): Promise<KpiStandards> {
+  const result = await requestSheets("kpiStatusSave", undefined, { metricKey, active });
+  if (!result.kpiStandards) throw new Error("Google Sheets did not return the saved KPI standards.");
+  invalidateReadCache();
+  return result.kpiStandards;
+}
+
+export async function saveSheetKpiStandard(metricKey: KpiStandardKey, standard: number): Promise<KpiStandards> {
+  const result = await requestSheets("kpiStandardSave", undefined, { metricKey, standard });
   if (!result.kpiStandards) throw new Error("Google Sheets did not return the saved KPI standards.");
   invalidateReadCache();
   return result.kpiStandards;

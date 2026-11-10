@@ -12,43 +12,15 @@ import AppSidebar from "../components/app-sidebar";
 import AnimatedNumber from "../components/animated-number";
 import LogoutButton from "../components/logout-button";
 import { ThemeSwitcher } from "../components/theme-provider";
-import type { KpiBatchPassSummaries, KpiBatchPassSummary, KpiStandardKey, KpiStandards, KpiSummaryRow } from "@/lib/google-sheets";
+import { computeMonthlyKpiResults, type CatchingReport, type MonthlyKpiResults } from "@/lib/kpi-monthly";
+import type { KpiStandardKey, KpiStandards, KpiSummaryRow } from "@/lib/google-sheets";
 
 const emptyStandards: KpiStandards = {
-  fcr: { standard: null, standardRate: null },
-  averageWeight: { standard: null, standardRate: null },
-  mortalityRate: { standard: null, standardRate: null },
-  pefPassRate: { standard: null, standardRate: null },
+  fcr: { standard: null },
+  averageWeight: { standard: null },
+  mortalityRate: { standard: null },
+  pefPassRate: { standard: null },
 };
-const emptyBatchPassSummaries: KpiBatchPassSummaries = {
-  fcr: { passed: 0, failed: 0, total: 0 },
-  averageWeight: { passed: 0, failed: 0, total: 0 },
-  mortalityRate: { passed: 0, failed: 0, total: 0 },
-  pefPassRate: { passed: 0, failed: 0, total: 0 },
-};
-
-function percentLabel(value: number) {
-  const percent = Math.abs(value) <= 1 ? value * 100 : value;
-  return `${percent.toFixed(2)}%`;
-}
-
-async function fetchMonthSummaries(month: string): Promise<KpiBatchPassSummaries> {
-  for (let attempt = 0; ; attempt += 1) {
-    try {
-      const response = await fetch(`/api/reports/kpi/batch-summary?month=${encodeURIComponent(month)}`, { cache: "no-store" });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error ?? "Could not load batch results.");
-      return { ...emptyBatchPassSummaries, ...(result.summaries ?? {}) };
-    } catch (reason) {
-      if (attempt >= 1) throw reason;
-    }
-  }
-}
-
-function passDegrees(summary: KpiBatchPassSummary) {
-  return summary.total === 0 ? 0 : (summary.passed / summary.total) * 360;
-}
-
 function KpiSkeleton() {
   return (
     <div className="kpi-grid" role="status" aria-label="Loading monthly KPI data">
@@ -70,25 +42,31 @@ function KpiSkeleton() {
 type KpiMetricDefinition = {
   key: KpiStandardKey;
   label: string;
-  description: string;
   image: typeof fcrImage;
   icon: typeof Gauge;
-  direction: "lower" | "higher";
-  format: typeof percentLabel;
+};
+
+// How each card's monthly result is shown and compared with its Standard (same rules as the breakdown pages).
+const resultRules: Record<KpiStandardKey, { digits: number; unit: string; direction: "lower" | "higher" }> = {
+  fcr: { digits: 3, unit: "", direction: "lower" },
+  averageWeight: { digits: 2, unit: " kg", direction: "higher" },
+  mortalityRate: { digits: 2, unit: "%", direction: "lower" },
+  pefPassRate: { digits: 2, unit: "", direction: "higher" },
 };
 
 const metrics: KpiMetricDefinition[] = [
-  { key: "fcr", label: "FCR RATE", description: "FCR pass rate", image: fcrImage, icon: Gauge, direction: "higher", format: percentLabel },
-  { key: "averageWeight", label: "AVERAGE WEIGHT RATE", description: "Average weight pass rate", image: averageWeightImage, icon: Scale, direction: "higher", format: percentLabel },
-  { key: "mortalityRate", label: "MORTALITY RATE", description: "Mortality pass rate", image: mortalityRateImage, icon: Activity, direction: "higher", format: percentLabel },
-  { key: "pefPassRate", label: "EPEF PASS RATE", description: "Monthly European Production Efficiency pass rate", image: pefPassRateImage, icon: TrendingUp, direction: "higher", format: percentLabel },
-] as const;
+  { key: "fcr", label: "FEED CONVERSION RATIO", image: fcrImage, icon: Gauge },
+  { key: "averageWeight", label: "AVERAGE WEIGHT", image: averageWeightImage, icon: Scale },
+  { key: "mortalityRate", label: "MORTALITY", image: mortalityRateImage, icon: Activity },
+  { key: "pefPassRate", label: "PRODUCTION EFFICIENCY FACTOR", image: pefPassRateImage, icon: TrendingUp },
+];
 
 function monthLabel(month: string) {
   const [year, monthNumber] = month.split("-").map(Number);
   return new Intl.DateTimeFormat("en", { month: "long", year: "numeric", timeZone: "UTC" })
     .format(new Date(Date.UTC(year, monthNumber - 1, 1)));
 }
+
 
 export default function KpiPage() {
   const router = useRouter();
@@ -97,26 +75,19 @@ export default function KpiPage() {
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
   const [standards, setStandards] = useState<KpiStandards>(emptyStandards);
-  // Donut data per month. A month that is not in here yet shows a loading ring, never another month's numbers.
-  const [summaryByMonth, setSummaryByMonth] = useState<Record<string, KpiBatchPassSummaries>>({});
-  const summaryCache = useRef<Record<string, KpiBatchPassSummaries>>({});
-  const [summaryFailedMonth, setSummaryFailedMonth] = useState("");
-  const [summaryRetry, setSummaryRetry] = useState(0);
   const [batchPassRefresh, setBatchPassRefresh] = useState(0);
   const hasLoadedOnce = useRef(false);
   const selectedMonthRef = useRef("");
   const [editingMetric, setEditingMetric] = useState<KpiStandardKey | null>(null);
   const [standardInput, setStandardInput] = useState("");
-  const [standardRateInput, setStandardRateInput] = useState("");
   const [isSavingStandard, setIsSavingStandard] = useState(false);
   const [standardSaveError, setStandardSaveError] = useState("");
+  const [togglingMetric, setTogglingMetric] = useState<KpiStandardKey | null>(null);
+  const [statusError, setStatusError] = useState("");
+  const [catchingReports, setCatchingReports] = useState<CatchingReport[] | null>(null);
+  const [reportsFailed, setReportsFailed] = useState(false);
 
   useEffect(() => { selectedMonthRef.current = selectedMonth; }, [selectedMonth]);
-
-  function storeSummaries(month: string, summaries: KpiBatchPassSummaries) {
-    summaryCache.current = { ...summaryCache.current, [month]: summaries };
-    setSummaryByMonth(summaryCache.current);
-  }
 
   // First load, and reload after a standard is saved: month list, standards and the current month's donuts.
   useEffect(() => {
@@ -135,9 +106,6 @@ export default function KpiPage() {
           const resolvedMonth = String(result.month ?? month);
           setRows(sortedRows);
           setStandards({ ...emptyStandards, ...(result.standards ?? {}) });
-          summaryCache.current = resolvedMonth ? { [resolvedMonth]: { ...emptyBatchPassSummaries, ...(result.summaries ?? {}) } } : {};
-          setSummaryByMonth(summaryCache.current);
-          setSummaryFailedMonth("");
           hasLoadedOnce.current = true;
           setSelectedMonth((current) => current || resolvedMonth || sortedRows[0]?.month || "");
         }
@@ -149,43 +117,54 @@ export default function KpiPage() {
     return () => { active = false; };
   }, [batchPassRefresh]);
 
-  // Changing the month: fetch that month's donuts only if they are not already cached.
+  // Monthly results (weighted FCR, weighted average weight, monthly mortality, monthly EPEF) come from the batch records.
   useEffect(() => {
-    if (isLoading || !selectedMonth || summaryCache.current[selectedMonth]) return;
     let active = true;
-    setSummaryFailedMonth("");
-    fetchMonthSummaries(selectedMonth)
-      .then((summaries) => { if (active) storeSummaries(selectedMonth, summaries); })
-      .catch(() => { if (active) setSummaryFailedMonth(selectedMonth); });
+    fetch("/api/reports/catching-breakdown", { cache: "no-store" })
+      .then(async (response) => {
+        const result = await response.json();
+        if (!response.ok) throw new Error(result.error ?? "Could not load batch records.");
+        if (active) setCatchingReports(Array.isArray(result.reports) ? result.reports as CatchingReport[] : []);
+      })
+      .catch(() => { if (active) setReportsFailed(true); });
     return () => { active = false; };
-  }, [isLoading, selectedMonth, summaryRetry, batchPassRefresh]);
+  }, [batchPassRefresh]);
 
-  // Warm the cache with the most recent months so switching months is instant.
-  useEffect(() => {
-    if (isLoading || rows.length === 0) return;
-    let active = true;
-    (async () => {
-      for (const row of rows.slice(0, 6)) {
-        if (!active) return;
-        if (summaryCache.current[row.month]) continue;
-        try {
-          const summaries = await fetchMonthSummaries(row.month);
-          if (active) storeSummaries(row.month, summaries);
-        } catch {
-          // The month is fetched on demand if the user opens it.
-        }
-      }
-    })();
-    return () => { active = false; };
-  }, [isLoading, rows, batchPassRefresh]);
+  const monthlyResults = useMemo<MonthlyKpiResults | null>(
+    () => catchingReports && selectedMonth ? computeMonthlyKpiResults(catchingReports, selectedMonth) : null,
+    [catchingReports, selectedMonth],
+  );
 
   const selectedRow = useMemo(() => rows.find((row) => row.month === selectedMonth), [rows, selectedMonth]);
   const editingMetricDetails = metrics.find((metric) => metric.key === editingMetric);
 
+  async function toggleActive(metricKey: KpiStandardKey, next: boolean) {
+    if (togglingMetric) return;
+    const previous = standards[metricKey].active !== false;
+    setTogglingMetric(metricKey);
+    setStatusError("");
+    // Show the change immediately; it is rolled back if saving to the sheet fails.
+    setStandards((current) => ({ ...current, [metricKey]: { ...current[metricKey], active: next } }));
+    try {
+      const response = await fetch("/api/reports/kpi/standards", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ metricKey, active: next }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error ?? "Could not save the status.");
+      setStandards((current) => ({ ...current, [metricKey]: { ...current[metricKey], active: result.standards?.[metricKey]?.active !== false } }));
+    } catch (reason) {
+      setStandards((current) => ({ ...current, [metricKey]: { ...current[metricKey], active: previous } }));
+      setStatusError(reason instanceof Error ? reason.message : "Could not save the status.");
+    } finally {
+      setTogglingMetric(null);
+    }
+  }
+
   function openStandardEditor(metricKey: KpiStandardKey) {
     const current = standards[metricKey];
     setStandardInput(current.standard === null ? "" : String(current.standard));
-    setStandardRateInput(current.standardRate === null ? "" : String(current.standardRate));
     setStandardSaveError("");
     setEditingMetric(metricKey);
   }
@@ -194,9 +173,8 @@ export default function KpiPage() {
     event.preventDefault();
     if (!editingMetric) return;
     const value = Number(standardInput);
-    const rate = Number(standardRateInput);
-    if (!Number.isFinite(value) || value < 0 || !Number.isFinite(rate) || rate < 0) {
-      setStandardSaveError("Enter valid standard and standard rate values of 0 or higher.");
+    if (!Number.isFinite(value) || value < 0) {
+      setStandardSaveError("Enter a valid standard of 0 or higher.");
       return;
     }
     setIsSavingStandard(true);
@@ -205,7 +183,7 @@ export default function KpiPage() {
       const response = await fetch("/api/reports/kpi/standards", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ metricKey: editingMetric, standard: value, standardRate: rate }),
+        body: JSON.stringify({ metricKey: editingMetric, standard: value }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Could not save the KPI standard.");
@@ -240,24 +218,26 @@ export default function KpiPage() {
           </div>
 
           {error && <div className="kpi-error" role="alert"><AlertCircle className="icon" aria-hidden />{error}</div>}
+          {statusError && <div className="kpi-error" role="alert"><AlertCircle className="icon" aria-hidden />{statusError}</div>}
           {isLoading ? <KpiSkeleton />
             : !error && !selectedRow ? <div className="kpi-state"><strong>No monthly Key Performance Indicator data</strong><span>Add a month and its values to the KPI-Summary tab.</span></div>
               : selectedRow && <section className="kpi-grid" aria-label={`${monthLabel(selectedRow.month)} Key Performance Indicator results`}>
-                {metrics.map(({ key, label, description, image, icon: Icon, format, direction }, index) => {
-                  const rawValue = selectedRow[key];
-                  const hasActual = rawValue !== null && Number.isFinite(Number(rawValue));
-                  const actual = hasActual ? Number(rawValue) : null;
-                  const comparableActual = actual === null ? null : Math.abs(actual) <= 1 ? actual * 100 : actual;
-                  const standard = standards[key].standard;
-                  const standardRate = standards[key].standardRate;
-                  const monthSummaries = summaryByMonth[selectedRow.month];
-                  const batchSummary = monthSummaries ? monthSummaries[key] : null;
-                  const summaryFailed = !monthSummaries && summaryFailedMonth === selectedRow.month;
-                  const achieved = standardRate !== null && comparableActual !== null
-                    ? direction === "lower" ? comparableActual <= standardRate : comparableActual >= standardRate
+                {metrics.map(({ key, label, image, icon: Icon }, index) => {
+                  const rule = resultRules[key];
+                  const result = monthlyResults ? monthlyResults[key] : null;
+                  const rawStandard = standards[key].standard;
+                  // Percent-formatted standards are stored as fractions (0.04 means 4%).
+                  const standard = rawStandard !== null && key === "mortalityRate" && rawStandard <= 1 ? rawStandard * 100 : rawStandard;
+                  const achieved = result !== null && standard !== null
+                    ? rule.direction === "lower" ? result <= standard : result >= standard
                     : null;
-                  const value = actual === null ? "No Data" : format(actual);
                   const cardStatus = achieved === null ? "" : achieved ? " kpi-card-achieved" : " kpi-card-not-achieved";
+                  // Achievement of the KPI against its own Standard, capped at 100% for the ring.
+                  const achievement = result === null || standard === null || standard <= 0 ? null
+                    : rule.direction === "lower" ? (result <= 0 ? 100 : Math.min(100, standard / result * 100)) : Math.min(100, result / standard * 100);
+                  const standardText = standard === null ? "Not set" : `${rule.direction === "lower" ? "≤" : "≥"} ${standard.toLocaleString("en", { maximumFractionDigits: rule.digits })}${rule.unit}`;
+                  const resultText = (n: number) => `${n.toFixed(rule.digits)}${rule.unit}`;
+                  const isActive = standards[key].active !== false;
                   const openMetricBreakdown = key === "fcr" || key === "averageWeight" || key === "mortalityRate" || key === "pefPassRate";
                   const breakdownRoute = key === "fcr" ? "fcr-breakdown" : key === "averageWeight" ? "average-weight-breakdown" : key === "mortalityRate" ? "mortality-breakdown" : "pef-breakdown";
                   function navigateToMetricBreakdown() {
@@ -282,33 +262,41 @@ export default function KpiPage() {
                     onClick={openMetricBreakdown ? onCardClick : undefined}
                     onKeyDown={openMetricBreakdown ? onCardKeyDown : undefined}
                   >
+                    <div className="kpi-card-toggle-row">
+                      <button
+                        className={`kpi-toggle${isActive ? " kpi-toggle-on" : ""}`}
+                        type="button"
+                        role="switch"
+                        aria-checked={isActive}
+                        aria-label={`${label} status: ${isActive ? "Active" : "Inactive"}`}
+                        title={isActive ? "Active - click to make Inactive" : "Inactive - click to make Active"}
+                        disabled={togglingMetric !== null}
+                        onClick={() => toggleActive(key, !isActive)}
+                      >
+                        <span className="kpi-toggle-track"><span className="kpi-toggle-thumb" /></span>
+                      </button>
+                    </div>
                     <div className="kpi-card-top">
                       <div className="kpi-card-icon"><Icon className="icon" aria-hidden /></div>
+                    </div>
+                    <div className="kpi-card-art">
                       <Image className="kpi-card-image" src={image} alt="" width={88} height={88} aria-hidden />
                     </div>
                     <h2>{label}</h2>
-                    <p className="kpi-card-description">{description}</p>
-                    <div className="kpi-card-value">{comparableActual === null ? value : <AnimatedNumber value={comparableActual} delay={index * 110 + 250} render={(n) => `${n.toFixed(2)}%`} />}</div>
+                    <div className="kpi-card-value">{result === null ? (reportsFailed ? "No Data" : monthlyResults === null && !reportsFailed ? "…" : "No Data") : <AnimatedNumber key={`${selectedRow.month}-${key}`} value={result} delay={index * 110 + 250} render={resultText} />}</div>
                     <div className="kpi-card-standard-row">
                       <span className={`kpi-status-badge${achieved === null ? " kpi-result-pending" : achieved ? " kpi-result-achieved" : " kpi-result-not-achieved"}`}>
-                        {achieved === null ? standardRate === null ? "Set standard rate" : "No data" : achieved ? "Achieved" : "Not Achieved"}
+                        {achieved === null ? standard === null ? "Set standard" : monthlyResults === null && !reportsFailed ? "Loading" : "No data" : achieved ? "Achieved" : "Not Achieved"}
                       </span>
-                      <div className="kpi-standard-grid">
-                        <div className="kpi-standard-value"><span>STANDARD</span><strong>{standard === null ? "Not set" : standard.toLocaleString("en", { maximumFractionDigits: 3 })}</strong></div>
-                        <div className="kpi-standard-value"><span>STANDARD RATE</span><strong>{standardRate === null ? "Not set" : `${direction === "lower" ? "≤" : "≥"} ${standardRate.toLocaleString("en", { maximumFractionDigits: 2 })}%`}</strong></div>
-                      </div>
+                      <div className="kpi-standard-value"><span>STANDARD</span><strong>{standardText}</strong></div>
                     </div>
-                    <div className="kpi-card-donut-section" style={{ display: "grid", justifyItems: "center", gap: 9, margin: "4px 0 12px" }} aria-label={batchSummary ? `${batchSummary.passed} of ${batchSummary.total} evaluated batches passed ${label}` : `Batch results for ${label} are ${summaryFailed ? "unavailable" : "loading"}`}>
-                      <div key={batchSummary ? "ready" : "pending"} className={`kpi-donut ${batchSummary === null ? (summaryFailed ? "kpi-donut-empty" : "kpi-donut-loading") : batchSummary.total === 0 ? "kpi-donut-empty" : "kpi-donut-animated"}`} style={{ "--pass-deg": `${batchSummary ? passDegrees(batchSummary) : 0}deg`, "--donut-delay": `${index * 110 + 350}ms`, width: "clamp(116px, 13vw, 148px)", height: "clamp(116px, 13vw, 148px)", minWidth: 116, minHeight: 116, flex: "none", position: "relative", display: "grid", placeItems: "center", borderRadius: "50%" } as React.CSSProperties} aria-hidden="true">
-                        <span className="kpi-donut-hole" style={{ position: "absolute", inset: "11.5%", display: "grid", placeItems: "center", border: "1px solid var(--border)", borderRadius: "50%", background: "var(--surface)", boxShadow: "inset 0 1px 5px rgba(0, 20, 55, .08)", color: "var(--text)", fontFamily: "var(--font-display), sans-serif", fontSize: "clamp(18px, 2vw, 22px)", fontWeight: 850, fontVariantNumeric: "tabular-nums" }}>
-                          {batchSummary ? <AnimatedNumber value={batchSummary.passed} duration={900} delay={index * 110 + 350} render={(n) => `${Math.round(n)}/${batchSummary.total}`} /> : <span className="kpi-donut-wait">{summaryFailed ? "—" : "…"}</span>}
+                    <div className="kpi-card-donut-section" style={{ display: "grid", justifyItems: "center", gap: 9, margin: "4px 0 12px" }} aria-label={achievement === null ? `Achievement for ${label} is not available` : `${label} achievement is ${achievement.toFixed(0)} percent of its standard`}>
+                      <div key={achievement === null ? "pending" : "ready"} className={`kpi-donut ${achievement === null ? (monthlyResults === null && !reportsFailed ? "kpi-donut-loading" : "kpi-donut-empty") : `kpi-donut-animated kpi-donut-achv ${achieved ? "kpi-donut-achieved" : "kpi-donut-missed"}`}`} style={{ "--pass-deg": `${achievement === null ? 0 : achievement * 3.6}deg`, "--donut-delay": `${index * 110 + 350}ms`, width: "clamp(84px, 8vw, 98px)", height: "clamp(84px, 8vw, 98px)", minWidth: 84, minHeight: 84, flex: "none", position: "relative", display: "grid", placeItems: "center", borderRadius: "50%" } as React.CSSProperties} aria-hidden="true">
+                        <span className="kpi-donut-hole" style={{ position: "absolute", inset: "11.5%", display: "grid", placeItems: "center", border: "1px solid var(--border)", borderRadius: "50%", background: "var(--hole-bg, var(--surface))", boxShadow: "inset 0 1px 5px rgba(0, 20, 55, .08)", color: "var(--text)", fontFamily: "var(--font-display), sans-serif", fontSize: "clamp(13px, 1.3vw, 16px)", fontWeight: 850, fontVariantNumeric: "tabular-nums" }}>
+                          {achievement !== null ? <AnimatedNumber key={`${selectedRow.month}-${key}-achv`} value={achievement} duration={900} delay={index * 110 + 350} render={(n) => `${achieved ? Math.round(n) : Math.floor(n)}%`} /> : <span className="kpi-donut-wait">{monthlyResults === null && !reportsFailed ? "…" : "—"}</span>}
                         </span>
                       </div>
-                      <div className="kpi-donut-legend" style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", alignItems: "center", gap: "6px 14px" }}>
-                        <span style={{ display: "inline-flex", alignItems: "center", gap: 5, whiteSpace: "nowrap" }}><i className="kpi-donut-dot kpi-donut-pass" style={{ display: "inline-block", width: 9, height: 9, flex: "none", borderRadius: "50%", background: "#20bd69" }} />Pass <strong>{batchSummary ? batchSummary.passed : "–"}</strong></span>
-                        <span style={{ display: "inline-flex", alignItems: "center", gap: 5, whiteSpace: "nowrap" }}><i className="kpi-donut-dot kpi-donut-fail" style={{ display: "inline-block", width: 9, height: 9, flex: "none", borderRadius: "50%", background: "#f0444b" }} />Fail <strong>{batchSummary ? batchSummary.failed : "–"}</strong></span>
-                      </div>
-                      {summaryFailed && <button className="kpi-donut-retry" type="button" onClick={() => setSummaryRetry((current) => current + 1)}>Couldn&apos;t load · Retry</button>}
+                      <div className="kpi-donut-legend"><span>Achievement vs Standard</span></div>
                     </div>
                     <div className="kpi-card-footer">
                       <span className="kpi-month-tag">{monthLabel(selectedRow.month)}</span>
@@ -327,23 +315,15 @@ export default function KpiPage() {
               <span className="kpi-modal-icon"><Target className="icon" aria-hidden /></span>
               <div><div className="eyebrow">MONTHLY KEY PERFORMANCE INDICATOR TARGET</div><h2 id="kpi-standard-title">Set {editingMetricDetails.label} standard</h2></div>
             </div>
-            <div className="kpi-standard-rule"><span className="kpi-rule-check">✓</span><div><strong>Achievement rule</strong><span>{editingMetricDetails.direction === "lower" ? "The monthly result is compared with Standard Rate and should be at or below it." : "The monthly result is compared with Standard Rate and should be at or above it."}</span></div></div>
+            <div className="kpi-standard-rule"><span className="kpi-rule-check">✓</span><div><strong>Batch pass rule</strong><span>{resultRules[editingMetricDetails.key].direction === "lower" ? "A batch passes when its value is at or below the Standard." : "A batch passes when its value is at or above the Standard."}</span></div></div>
             <form onSubmit={saveStandard}>
-              <p className="kpi-standard-note">Both values are saved. Achievement status uses Standard Rate.</p>
               <div className="kpi-modal-two-fields">
                 <label className="field-group" htmlFor="kpi-standard-input"><span className="field-label">Standard</span>
                   <div className="kpi-standard-input-wrap">
                     <input id="kpi-standard-input" type="number" min="0" step="any" value={standardInput} onChange={(event) => setStandardInput(event.target.value)} autoFocus required />
                   </div>
                 </label>
-                <label className="field-group" htmlFor="kpi-standard-rate-input"><span className="field-label">Standard Rate</span>
-                  <div className="kpi-standard-input-wrap">
-                    <input id="kpi-standard-rate-input" type="number" min="0" step="any" value={standardRateInput} onChange={(event) => setStandardRateInput(event.target.value)} required />
-                    <span>%</span>
-                  </div>
-                </label>
               </div>
-              <p className="kpi-modal-hint">Enter Standard Rate as a whole percentage number, for example 95 for 95%.</p>
               <p className="kpi-modal-scope">This standard is used to check the selected month and other months.</p>
               {standardSaveError && <div className="form-error" role="alert">{standardSaveError}</div>}
               <div className="kpi-modal-actions">

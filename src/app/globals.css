@@ -229,6 +229,69 @@ svg.icon { width: 1em; height: 1em; flex: none; }
 .so-card-done .so-icon { background: rgb(222 156 64 / .3); border-color: #de9c40; }
 .so-card-done .so-ring { animation-iteration-count: 1; }
 
+/* ---- KPI card Active / Inactive toggle (switch only) ---- */
+.kpi-card-toggle-row { display: flex; justify-content: flex-end; margin: -6px -2px -22px 0; position: relative; z-index: 2; }
+.kpi-toggle { display: inline-flex; align-items: center; padding: 3px; border: 0; border-radius: 999px; background: transparent; cursor: pointer; }
+.kpi-toggle:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+.kpi-toggle:disabled { cursor: progress; opacity: .7; }
+.kpi-toggle-track { position: relative; width: 42px; height: 24px; border-radius: 999px; background: #b9c4d3; transition: background-color .25s ease; }
+.kpi-toggle:hover:not(:disabled) .kpi-toggle-track { filter: brightness(.95); }
+.kpi-toggle-on .kpi-toggle-track { background: #16a765; }
+.kpi-toggle-thumb { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0, 20, 55, .3); transition: transform .28s cubic-bezier(.34, 1.56, .64, 1); }
+.kpi-toggle-on .kpi-toggle-thumb { transform: translateX(18px); }
+/* The chicken picture sits in the middle of the card instead of the top-right corner. */
+.kpi-card-top { min-height: 42px; }
+.kpi-card-art { display: grid; place-items: center; margin: -30px 0 8px; }
+/* The ring around the picture follows the card result: green = Achieved, red = Not Achieved, grey = no result. */
+.kpi-card-art { width: 100%; }
+.kpi-card-art .kpi-card-image { width: min(104px, 100%); height: auto; aspect-ratio: 1 / 1; object-fit: cover; flex: none; border: 4px solid var(--kpi-accent); border-radius: 50%; background: #fff; box-shadow: 0 4px 14px rgba(0, 36, 94, .14); transition: border-color .35s ease; }
+/* Big card titles; the block is three lines tall so every card lines up whatever the name length. */
+.kpi-card.kpi-card-enter h2 { display: flex; align-items: center; justify-content: center; min-height: 3.3em; margin-bottom: 6px; font-size: clamp(8px, 14cqw, 28px); letter-spacing: .01em; line-height: 1.1; text-align: center; overflow-wrap: break-word; }
+.kpi-card-enter { container-type: inline-size; }
+.kpi-card-value { margin-top: 14px; }
+
+/* ---- Donut: achievement of the KPI against its own Standard ---- */
+.kpi-donut-achv.kpi-donut-achieved { --achv: #20bd69; }
+.kpi-donut-achv.kpi-donut-missed { --achv: #f0444b; }
+.kpi-donut-achv { background: conic-gradient(var(--achv) 0deg calc(var(--pass-deg) * var(--kpi-sweep)), #e3e9f2 calc(var(--pass-deg) * var(--kpi-sweep)) 360deg); }
+.kpi-donut-achv.kpi-donut-animated { background: conic-gradient(var(--achv) 0deg calc(var(--pass-deg) * var(--kpi-sweep)), #e3e9f2 calc(var(--pass-deg) * var(--kpi-sweep)) 360deg); }
+.kpi-donut-achv + .kpi-donut-legend { font-size: 11px; font-weight: 700; }
+
+/* ---- Compact KPI cards, larger Standard, gradient donut ---- */
+.kpi-grid .kpi-card { min-height: 0; padding: 18px 18px 14px; }
+.kpi-grid .kpi-card .kpi-card-top { min-height: 30px; }
+.kpi-grid .kpi-card .kpi-card-icon { width: 34px; height: 34px; margin-bottom: 8px; }
+.kpi-grid .kpi-card .kpi-card-art { margin: -26px 0 12px; }
+.kpi-grid .kpi-card .kpi-card-art .kpi-card-image { width: min(84px, 100%); border-width: 3px; }
+.kpi-card.kpi-card-enter h2 { min-height: 3.2em; font-size: clamp(8px, 12cqw, 24px); }
+.kpi-grid .kpi-card .kpi-card-value { margin: 14px 2px 16px; font-size: clamp(28px, 2.4vw, 38px); }
+.kpi-grid .kpi-card .kpi-card-standard-row { flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 20px 24spx; margin: 0 0 20px; }
+.kpi-grid .kpi-card .kpi-status-badge { min-height: 30px; padding: 4px 13px; font-size: 13px; }
+.kpi-grid .kpi-card .kpi-standard-value { align-items: flex-end; gap: 0; }
+.kpi-grid .kpi-card .kpi-standard-value > span { font-size: 11px; color: var(--muted); }
+.kpi-grid .kpi-card .kpi-standard-value > strong { color: var(--text); font-family: var(--font-display), sans-serif; font-size: 24px; font-weight: 900; letter-spacing: -.02em; line-height: 1.1; }
+.kpi-grid .kpi-card .kpi-card-donut-section { gap: 5px; margin: 0 0 6px; }
+.kpi-grid .kpi-card .kpi-card-footer { padding-top: 10px; }
+.kpi-donut-achv.kpi-donut-achieved { --achv: #12a85a; --achv-light: #8defb9; --hole-bg: radial-gradient(circle at 50% 30%, #e3fbee, var(--surface) 72%); }
+.kpi-donut-achv.kpi-donut-missed { --achv: #e0343c; --achv-light: #ffa9ad; --hole-bg: radial-gradient(circle at 50% 30%, #ffe6e7, var(--surface) 72%); }
+.kpi-donut-achv, .kpi-donut-achv.kpi-donut-animated { background: conic-gradient(from 0deg, var(--achv-light) 0deg, var(--achv) calc(var(--pass-deg) * var(--kpi-sweep)), #e3e9f2 calc(var(--pass-deg) * var(--kpi-sweep)) 360deg); box-shadow: 0 4px 12px color-mix(in srgb, var(--achv) 28%, transparent); }
+.kpi-donut-achv + .kpi-donut-legend { font-size: 10px; }
+
+.kpi-grid .kpi-card .kpi-status-badge { min-height: 36px; padding: 5px 16px; border: 2px solid transparent; font-size: 16px; }
+.kpi-grid .kpi-card .kpi-result-achieved { border-color: #16a765; }
+.kpi-grid .kpi-card .kpi-result-not-achieved { border-color: #e34b52; }
+.kpi-grid .kpi-card .kpi-result-pending { border-color: #c5cfdc; }
+.kpi-grid .kpi-card.kpi-card-achieved::before, .kpi-grid .kpi-card.kpi-card-not-achieved::before { content: ""; position: absolute; inset: 7px; z-index: 0; border: 2px solid var(--kpi-accent); border-radius: 14px; pointer-events: none; opacity: .7; }
+.kpi-grid .kpi-card > * { position: relative; z-index: 1; }
+.kpi-toggle:not(.kpi-toggle-on) .kpi-toggle-track { background: #e34b52; }
+.kpi-toggle-on .kpi-toggle-track { background: #16a765; }
+.fcr-achievement-badge { border: 2px solid transparent; }
+.fcr-achievement-badge.fcr-achievement-achieved { border-color: #16a765; }
+.fcr-achievement-badge.fcr-achievement-not-achieved { border-color: #e34b52; }
+.fcr-achievement-badge.fcr-achievement-pending { border-color: #c5cfdc; }
+/* Cards use most of the free vertical space under the grid (about 75%); extra height is shared around the donut. */
+.kpi-grid .kpi-card { min-height: max(500px, calc(100vh - 280px)); }
+.kpi-grid .kpi-card .kpi-card-donut-section { margin: auto 0; }
 @media (prefers-reduced-motion: reduce) { .logout-spinner { animation: none; } }
 
 /* ---------- Page heading ---------- */
