@@ -226,17 +226,90 @@
 }
 .lp-field input:hover { border-color: rgb(255 255 255 / .4); }
 .lp-field input:focus { border-color: var(--lp-gold); background: rgb(255 255 255 / .12); box-shadow: 0 0 0 3px var(--lp-gold-tint); }
+.lp-password-control { position: relative; display: block; }
+.lp-field .lp-password-input { padding-right: 50px; }
+.lp-password-toggle { position: absolute; top: 50%; right: 8px; display: grid; width: 34px; height: 34px; place-items: center; border: 0; border-radius: 9px; color: var(--lp-ink); background: transparent; cursor: pointer; transform: translateY(-50%); transition: color .15s, background-color .15s; }
+.lp-password-toggle:hover { color: var(--lp-white); background: rgb(255 255 255 / .12); }
+.lp-password-toggle:focus-visible { outline: 2px solid var(--lp-gold); outline-offset: 2px; }
+.lp-password-toggle svg { width: 18px; height: 18px; }
 .lp-field input:-webkit-autofill {
   -webkit-text-fill-color: var(--lp-white);
   box-shadow: 0 0 0 100px color-mix(in srgb, var(--lp-navy) 88%, var(--lp-white)) inset;
   caret-color: var(--lp-white);
 }
-.lp .lp-login-error { padding: 12px 14px; border: 1px solid var(--lp-gold-line); border-radius: 12px; color: var(--lp-white); background: var(--lp-gold-tint); font-size: 14px; }
+.lp .lp-login-error { padding: 12px 14px; border: 1px solid var(--lp-gold-line); border-radius: 12px; color: var(--lp-white); background: var(--lp-gold-tint); font-size: 14px; animation: lp-login-error-in .25s ease-out both; }
 .lp .lp-login-submit { width: 100%; margin-top: 4px; cursor: pointer; }
+.lp .lp-login-submit:disabled { display: flex; align-items: center; justify-content: center; gap: 9px; }
 .lp .lp-login-submit:disabled { opacity: .6; cursor: not-allowed; transform: none; box-shadow: none; }
 .lp .lp-login-foot { margin-top: 24px; color: var(--lp-ink-dim); font-size: 13px; text-align: center; }
 .lp-login-foot a { color: var(--lp-gold); font-weight: 700; text-underline-offset: 3px; }
 
 @media (prefers-reduced-motion: no-preference) {
   html { scroll-behavior: smooth; }
+  .lp-login-card { animation: lp-login-enter .48s cubic-bezier(.2,.75,.25,1) both; }
+  .lp-login-spinner { animation: lp-login-spin .85s linear infinite; }
 }
+@keyframes lp-login-enter { from { opacity: 0; transform: translateY(18px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes lp-login-error-in { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes lp-login-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .lp .lp-login-error { animation: none; }
+  .lp-password-toggle { transition: none; }
+}
+
+/* ---------- Login / welcome animations ---------- */
+.lp-login-screen::before, .lp-login-screen::after { content: ""; position: fixed; z-index: -1; width: 46vmax; aspect-ratio: 1; border-radius: 50%; pointer-events: none; filter: blur(20px); }
+.lp-login-screen::before { top: -18vmax; right: -14vmax; background: radial-gradient(circle, rgb(222 156 64 / .32), transparent 65%); }
+.lp-login-screen::after { bottom: -20vmax; left: -16vmax; background: radial-gradient(circle, rgb(80 140 230 / .3), transparent 65%); }
+.lp-login-card { position: relative; }
+.lp-login-submit { position: relative; overflow: hidden; }
+.lp-welcome { display: grid; justify-items: center; text-align: center; }
+.lp-check { width: 84px; height: 84px; margin-top: 30px; overflow: visible; }
+.lp-check-circle { fill: rgb(222 156 64 / .12); stroke: var(--lp-gold); stroke-width: 2.5; }
+.lp-check-mark { fill: none; stroke: var(--lp-white); stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+.lp .lp-welcome-title { margin-top: 20px; font-size: 1.9rem; overflow-wrap: anywhere; }
+.lp-welcome-bar { width: 70%; height: 5px; margin-top: 22px; overflow: hidden; border-radius: 999px; background: rgb(255 255 255 / .14); }
+.lp-welcome-bar span { display: block; width: 100%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, var(--lp-gold), #ffe0a8); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .lp-login-screen::before { animation: lp-drift 14s ease-in-out infinite; }
+  .lp-login-screen::after { animation: lp-drift 17s ease-in-out infinite reverse; }
+  .lp-login-card .lp-brand .brand-mark { animation: lp-pop .7s cubic-bezier(.34, 1.56, .64, 1) .15s backwards; }
+  .lp-login-card .lp-brand .brand-name { animation: lp-rise .6s cubic-bezier(.22, 1, .36, 1) .3s backwards; }
+  .lp-login-card .lp-login-title { animation: lp-rise .6s cubic-bezier(.22, 1, .36, 1) .35s backwards; }
+  .lp-login-card .lp-login-lead { animation: lp-rise .6s cubic-bezier(.22, 1, .36, 1) .42s backwards; }
+  .lp-login-form > :nth-child(1) { animation: lp-rise .6s cubic-bezier(.22, 1, .36, 1) .5s backwards; }
+  .lp-login-form > :nth-child(2) { animation: lp-rise .6s cubic-bezier(.22, 1, .36, 1) .58s backwards; }
+  .lp-login-form > .lp-login-submit { animation: lp-rise .6s cubic-bezier(.22, 1, .36, 1) .68s backwards; }
+  .lp-login-card .lp-login-foot { animation: lp-rise .6s ease .8s backwards; }
+  .lp-login-submit:not(:disabled)::after { content: ""; position: absolute; inset: 0 auto 0 0; width: 40%; pointer-events: none; background: linear-gradient(100deg, transparent, rgb(255 255 255 / .45), transparent); transform: translateX(-130%) skewX(-18deg); animation: lp-shine 3.2s ease-in-out 1.2s infinite; }
+  .lp-login-shake { animation: lp-login-shake .5s cubic-bezier(.36, .07, .19, .97) both; }
+  .lp-login-success .lp-check-circle { stroke-dasharray: 151; animation: lp-draw .65s cubic-bezier(.65, 0, .35, 1) both; }
+  .lp-login-success .lp-check-mark { stroke-dasharray: 40; animation: lp-draw-mark .45s cubic-bezier(.65, 0, .35, 1) .5s both; }
+  .lp-login-success .lp-check { animation: lp-pop .5s cubic-bezier(.34, 1.56, .64, 1) both, lp-glow 1.4s ease-out .6s; }
+  .lp-welcome-title { animation: lp-rise .55s cubic-bezier(.22, 1, .36, 1) .55s backwards; }
+  .lp-welcome .lp-login-lead { animation: lp-rise .55s cubic-bezier(.22, 1, .36, 1) .7s backwards; }
+  .lp-welcome-bar { animation: lp-rise .5s ease .8s backwards; }
+  .lp-welcome-bar span { transform-origin: left; animation: lp-fill 1.2s cubic-bezier(.4, 0, .2, 1) .3s both; }
+  .lp-login-leaving { opacity: 0; transform: translateY(-14px) scale(1.04); filter: blur(5px); transition: opacity .45s ease, transform .45s ease, filter .45s ease; }
+}
+@keyframes lp-rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes lp-pop { from { opacity: 0; transform: scale(.5) rotate(-8deg); } to { opacity: 1; transform: scale(1) rotate(0); } }
+@keyframes lp-drift { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(-6vmax, 5vmax) scale(1.15); } }
+@keyframes lp-shine { 0%, 55% { transform: translateX(-130%) skewX(-18deg); } 100% { transform: translateX(380%) skewX(-18deg); } }
+@keyframes lp-login-shake { 10%, 90% { transform: translateX(-2px); } 20%, 80% { transform: translateX(4px); } 30%, 50%, 70% { transform: translateX(-8px); } 40%, 60% { transform: translateX(8px); } }
+@keyframes lp-draw { from { stroke-dashoffset: 151; } to { stroke-dashoffset: 0; } }
+@keyframes lp-draw-mark { from { stroke-dashoffset: 40; } to { stroke-dashoffset: 0; } }
+@keyframes lp-glow { 0% { filter: drop-shadow(0 0 0 rgb(222 156 64 / .7)); } 60% { filter: drop-shadow(0 0 18px rgb(222 156 64 / .8)); } 100% { filter: drop-shadow(0 0 6px rgb(222 156 64 / .35)); } }
+@keyframes lp-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+/* ---------- Login card: plain logo with the department name underneath ---------- */
+.lp-login-card .lp-brand { flex-direction: column; justify-content: center; gap: 12px; text-align: center; }
+.lp-login-card .lp-brand .brand-mark { width: 130px; height: auto; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+.lp-login-card .lp-brand .brand-mark::before { display: none; }
+.lp-login-card .lp-brand .brand-mark img { height: auto; border-radius: 0; filter: drop-shadow(0 6px 14px rgb(0 10 40 / .35)); }
+.lp-login-card .lp-brand .brand-name { font-size: 21px; letter-spacing: .08em; }
+.lp .lp-login-title { margin-top: 22px; font-size: 1.5rem; text-align: center; }
+.lp .lp-login-lead { text-align: center; font-size: 14px; }
+.lp .lp-welcome-title { font-size: 1.5rem; }
+.lp-login-card .lp-login-form { margin-top: 28px; }
