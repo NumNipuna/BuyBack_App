@@ -313,6 +313,12 @@ svg.icon { width: 1em; height: 1em; flex: none; }
     conic-gradient(from 0deg, var(--achv-light) 0deg, var(--achv) 360deg);
 }
 .kpi-donut-achv.kpi-donut-over { transition: --over-deg .9s cubic-bezier(.22, 1, .36, 1); }
+/* The toggle must stay above the bird image area, which overlaps it because of its negative margin. */
+.kpi-grid .kpi-card > .kpi-card-toggle-row { z-index: 5; }
+/* Toggle colour follows the KPI result when Active (green = Achieved, red = Not Achieved); grey when Inactive. */
+.kpi-toggle:not(.kpi-toggle-on) .kpi-toggle-track { background: #9aa6b6; }
+.kpi-toggle-on.kpi-toggle-ok .kpi-toggle-track { background: #16a765; }
+.kpi-toggle-on.kpi-toggle-miss .kpi-toggle-track { background: #e34b52; }
 @media (prefers-reduced-motion: reduce) { .logout-spinner { animation: none; } }
 
 /* ---------- Page heading ---------- */

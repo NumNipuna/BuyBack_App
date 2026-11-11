@@ -265,7 +265,7 @@ export default function KpiPage() {
                   >
                     <div className="kpi-card-toggle-row">
                       <button
-                        className={`kpi-toggle${isActive ? " kpi-toggle-on" : ""}`}
+                        className={`kpi-toggle${isActive ? " kpi-toggle-on" : ""}${achieved === null ? "" : achieved ? " kpi-toggle-ok" : " kpi-toggle-miss"}`}
                         type="button"
                         role="switch"
                         aria-checked={isActive}
