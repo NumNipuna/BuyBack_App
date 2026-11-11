@@ -149,7 +149,7 @@ class TransientSheetsError extends Error {}
 async function requestSheetsOnce(action: SheetsAction, batch: object | undefined, details: object | undefined, timeoutMs: number): Promise<SheetsResponseWithBreakdown> {
   const url = process.env.GOOGLE_APPS_SCRIPT_URL;
   const key = process.env.GOOGLE_SHEETS_API_KEY;
-  if (!url || !key) throw new Error("Google Sheets is not configured. Set GOOGLE_APPS_SCRIPT_URL and GOOGLE_SHEETS_API_KEY.");
+  if (!url || !key) throw new Error("Database is not configured. Set GOOGLE_APPS_SCRIPT_URL and GOOGLE_SHEETS_API_KEY.");
 
   let response: Response;
   try {
@@ -164,17 +164,17 @@ async function requestSheetsOnce(action: SheetsAction, batch: object | undefined
   } catch (error) {
     const timedOut = error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError");
     throw new TransientSheetsError(timedOut
-      ? "Google Apps Script did not respond in time. Please try again in a moment."
-      : "Google Apps Script could not be reached. Please try again in a moment.");
+      ? "Database did not respond in time. Please try again in a moment."
+      : "Database could not be reached. Please try again in a moment.");
   }
   if (!response.ok) {
     if (response.status === 401 || response.status === 403) {
-      throw new Error(`Google Apps Script rejected the request (HTTP ${response.status}). Check that the web app is deployed with access set to Anyone and that GOOGLE_APPS_SCRIPT_URL is the current /exec URL.`);
+      throw new Error(`Database rejected the request (HTTP ${response.status}). Check that the web app is deployed with access set to Anyone and that GOOGLE_APPS_SCRIPT_URL is the current /exec URL.`);
     }
     if (response.status === 404) {
-      throw new Error("Google Apps Script web app was not found (HTTP 404). Copy the current web app URL from Apps Script deployments.");
+      throw new Error("Database web app was not found (HTTP 404). Copy the current web app URL from Apps Script deployments.");
     }
-    const message = `Google Apps Script request failed (HTTP ${response.status}).`;
+    const message = `Database request failed (HTTP ${response.status}).`;
     if (response.status >= 500 || response.status === 429) throw new TransientSheetsError(message);
     throw new Error(message);
   }
@@ -184,9 +184,9 @@ async function requestSheetsOnce(action: SheetsAction, batch: object | undefined
     result = JSON.parse(text) as SheetsResponseWithBreakdown;
   } catch {
     // Apps Script sometimes answers with an HTML error page under load.
-    throw new TransientSheetsError("Google Apps Script returned an unexpected response. Please try again in a moment.");
+    throw new TransientSheetsError("Database returned an unexpected response. Please try again in a moment.");
   }
-  if (!result.ok) throw new Error(`Google Apps Script: ${result.error || "Google Sheets request failed."}`);
+  if (!result.ok) throw new Error(`Database: ${result.error || "Request failed."}`);
   return result;
 }
 
@@ -248,7 +248,7 @@ export async function getSheetKpiDashboard(month = ""): Promise<{
   return cachedRead(`kpi-dashboard:${month || "latest"}`, async () => {
     const result = await requestSheets("kpiDashboard", undefined, month ? { month } : undefined);
     if (!result.kpiSummaryRows || !result.kpiStandards || !result.kpiBatchPassSummaries) {
-      throw new Error("Google Sheets did not return the complete KPI dashboard data.");
+      throw new Error("Database did not return the complete KPI dashboard data.");
     }
     return {
       month: result.month ?? "",
@@ -273,14 +273,14 @@ export async function getSheetKpiStandards(): Promise<KpiStandards> {
 
 export async function saveSheetKpiStatus(metricKey: KpiStandardKey, active: boolean): Promise<KpiStandards> {
   const result = await requestSheets("kpiStatusSave", undefined, { metricKey, active });
-  if (!result.kpiStandards) throw new Error("Google Sheets did not return the saved KPI standards.");
+  if (!result.kpiStandards) throw new Error("Database did not return the saved KPI standards.");
   invalidateReadCache();
   return result.kpiStandards;
 }
 
 export async function saveSheetKpiStandard(metricKey: KpiStandardKey, standard: number): Promise<KpiStandards> {
   const result = await requestSheets("kpiStandardSave", undefined, { metricKey, standard });
-  if (!result.kpiStandards) throw new Error("Google Sheets did not return the saved KPI standards.");
+  if (!result.kpiStandards) throw new Error("Database did not return the saved KPI standards.");
   invalidateReadCache();
   return result.kpiStandards;
 }
@@ -288,14 +288,14 @@ export async function saveSheetKpiStandard(metricKey: KpiStandardKey, standard: 
 export async function listSheetKpiBatchPassSummaries(month: string): Promise<KpiBatchPassSummaries> {
   return cachedRead(`kpi-batch-summary:${month}`, async () => {
     const result = await requestSheets("kpiBatchPassSummaryList", undefined, { month });
-    if (!result.kpiBatchPassSummaries) throw new Error("Google Sheets did not return the batch pass summaries.");
+    if (!result.kpiBatchPassSummaries) throw new Error("Database did not return the batch pass summaries.");
     return result.kpiBatchPassSummaries;
   });
 }
 
 export async function createSheetBatch(batch: Omit<BatchRecord, "id">): Promise<BatchRecord> {
   const result = await requestSheets("create", { ...batch, id: "" });
-  if (!result.batch) throw new Error("Google Sheets did not return the saved batch.");
+  if (!result.batch) throw new Error("Database did not return the saved batch.");
   invalidateReadCache();
   return result.batch;
 }

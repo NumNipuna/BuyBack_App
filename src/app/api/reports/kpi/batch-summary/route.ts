@@ -12,7 +12,7 @@ export async function GET(request: Request) {
   } catch (error) {
     console.error("Failed to load KPI batch pass summaries from Google Sheets", error);
     const message = error instanceof Error ? error.message : "";
-    if (message.startsWith("Google Apps Script")) return Response.json({ error: message }, { status: 502 });
+    if (message.startsWith("Database")) return Response.json({ error: message }, { status: 502 });
     return Response.json({ error: "Could not load KPI batch pass summaries." }, { status: 500 });
   }
 }

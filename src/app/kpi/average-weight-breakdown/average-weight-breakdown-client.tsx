@@ -5,11 +5,13 @@ import { useEffect, useMemo, useState } from "react";
 import { Activity, AlertCircle, ArrowLeft, BarChart3, CalendarDays, Database, Info, Scale, Wheat } from "lucide-react";
 import AppSidebar from "../../components/app-sidebar";
 import BreakdownLoader from "../components/breakdown-loader";
+import MonthSwitcher, { monthsFromBatches } from "../components/month-switcher";
 import LogoutButton from "../../components/logout-button";
 import { ThemeSwitcher } from "../../components/theme-provider";
 import type { BatchRecord } from "../../batch-store";
 import type { KpiStandards } from "@/lib/google-sheets";
 import { BatchChartTooltip, useBatchChartTooltip } from "../components/batch-chart-tooltip";
+import CopyrightFooter from "../../components/copyright-footer";
 
 function monthLabel(month: string) {
   if (!/^\d{4}-\d{2}$/.test(month)) return "All catching months";
@@ -205,6 +207,7 @@ export default function AverageWeightBreakdownClient({ month }: { month: string 
     return () => { active = false; };
   }, []);
 
+  const availableMonths = useMemo(() => monthsFromBatches(batches, month), [batches, month]);
   const monthBatches = useMemo(() => batches
     .filter((batch) => String(batch.batchNumber ?? "").trim() !== "")
     .filter((batch) => Boolean(batch.catchingDate))
@@ -242,7 +245,7 @@ export default function AverageWeightBreakdownClient({ month }: { month: string 
       <div className="page-content fcr-breakdown-page average-weight-breakdown-page">
         <div className="page-heading-row fcr-breakdown-heading">
           <div><div className="eyebrow">KPI / BREAKDOWN</div><div className="fcr-title-line"><h1>Average Weight Breakdown</h1><span className={`fcr-achievement-badge${achieved === null ? " fcr-achievement-pending" : achieved ? " fcr-achievement-achieved" : " fcr-achievement-not-achieved"}`}>{achievementLabel}</span></div><p className="page-subtitle">Batch-level bird weight for {monthLabel(month)}. Month is determined by Catching Date.</p></div>
-          <Link className="secondary-button fcr-back-button" href="/kpi"><ArrowLeft className="icon" aria-hidden /> Back to KPI</Link>
+          <div className="breakdown-heading-actions"><MonthSwitcher month={month} months={availableMonths} /><Link className="secondary-button fcr-back-button" href="/kpi"><ArrowLeft className="icon" aria-hidden /> Back to KPI</Link></div>
         </div>
 
         {error && <div className="kpi-error" role="alert"><AlertCircle className="icon" aria-hidden />{error}</div>}
@@ -286,6 +289,7 @@ export default function AverageWeightBreakdownClient({ month }: { month: string 
           {monthBatches.length === 0 && <div className="kpi-state"><strong>No batches for {monthLabel(month)}</strong><span>No Catching Date records match this selected month.</span></div>}
         </>}
       </div>
+      <CopyrightFooter />
     </main>
   </div>;
 }

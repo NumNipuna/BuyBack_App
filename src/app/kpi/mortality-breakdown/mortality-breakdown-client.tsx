@@ -5,11 +5,13 @@ import { useEffect, useMemo, useState } from "react";
 import { Activity, AlertCircle, ArrowLeft, BarChart3, CalendarDays, Database, Info, Scale, Wheat } from "lucide-react";
 import AppSidebar from "../../components/app-sidebar";
 import BreakdownLoader from "../components/breakdown-loader";
+import MonthSwitcher, { monthsFromBatches } from "../components/month-switcher";
 import LogoutButton from "../../components/logout-button";
 import { ThemeSwitcher } from "../../components/theme-provider";
 import type { BatchRecord } from "../../batch-store";
 import type { KpiStandards } from "@/lib/google-sheets";
 import { BatchChartTooltip, useBatchChartTooltip } from "../components/batch-chart-tooltip";
+import CopyrightFooter from "../../components/copyright-footer";
 
 function monthLabel(month: string) {
   if (!/^\d{4}-\d{2}$/.test(month)) return "All catching months";
@@ -210,6 +212,7 @@ export default function MortalityBreakdownClient({ month }: { month: string }) {
     return () => { active = false; };
   }, []);
 
+  const availableMonths = useMemo(() => monthsFromBatches(batches, month), [batches, month]);
   const monthBatches = useMemo(() => batches
     .filter((batch) => String(batch.batchNumber ?? "").trim() !== "")
     .filter((batch) => Boolean(batch.catchingDate))
@@ -246,7 +249,7 @@ export default function MortalityBreakdownClient({ month }: { month: string }) {
     <main className="main-area">
       <header className="topbar"><div className="breadcrumb"><Link href="/kpi">Workspace</Link><span className="crumb-separator">/</span><Link href="/kpi">KPI</Link><span className="crumb-separator">/</span><strong>Mortality Rate Breakdown</strong></div><div className="topbar-actions"><ThemeSwitcher /><div className="user-chip"><div className="user-avatar">U</div><span>Extension Department</span></div><LogoutButton /></div></header>
       <div className="page-content fcr-breakdown-page mortality-breakdown-page">
-        <div className="page-heading-row fcr-breakdown-heading"><div><div className="eyebrow">KPI / BREAKDOWN</div><div className="fcr-title-line"><h1>Mortality Rate Breakdown</h1><span className={`fcr-achievement-badge${achieved === null ? " fcr-achievement-pending" : achieved ? " fcr-achievement-achieved" : " fcr-achievement-not-achieved"}`}>{achievementLabel}</span></div><p className="page-subtitle">Batch-level mortality performance for {monthLabel(month)}. Month is determined by Catching Date.</p></div><Link className="secondary-button fcr-back-button" href="/kpi"><ArrowLeft className="icon" aria-hidden /> Back to KPI</Link></div>
+        <div className="page-heading-row fcr-breakdown-heading"><div><div className="eyebrow">KPI / BREAKDOWN</div><div className="fcr-title-line"><h1>Mortality Rate Breakdown</h1><span className={`fcr-achievement-badge${achieved === null ? " fcr-achievement-pending" : achieved ? " fcr-achievement-achieved" : " fcr-achievement-not-achieved"}`}>{achievementLabel}</span></div><p className="page-subtitle">Batch-level mortality performance for {monthLabel(month)}. Month is determined by Catching Date.</p></div><div className="breakdown-heading-actions"><MonthSwitcher month={month} months={availableMonths} /><Link className="secondary-button fcr-back-button" href="/kpi"><ArrowLeft className="icon" aria-hidden /> Back to KPI</Link></div></div>
         {error && <div className="kpi-error" role="alert"><AlertCircle className="icon" aria-hidden />{error}</div>}
         {isLoading ? <BreakdownLoader label="Mortality Rate breakdown" /> : <>
           <section className="fcr-formula-grid" aria-label="Mortality Rate formula and monthly result">
@@ -284,6 +287,7 @@ export default function MortalityBreakdownClient({ month }: { month: string }) {
           {monthBatches.length === 0 && <div className="kpi-state"><strong>No batches for {monthLabel(month)}</strong><span>No Catching Date records match the selected month.</span></div>}
         </>}
       </div>
+      <CopyrightFooter />
     </main>
   </div>;
 }

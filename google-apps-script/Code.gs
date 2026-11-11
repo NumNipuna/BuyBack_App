@@ -74,13 +74,13 @@ function doPost(event) {
 
     if (body.action === 'breakdownList') {
       const breakdownSheet = spreadsheet.getSheetByName('CatchingBreakdown');
-      if (!breakdownSheet) throw new Error('The CatchingBreakdown tab was not found in the Google Sheet.');
+      if (!breakdownSheet) throw new Error('The CatchingBreakdown tab was not found in the database.');
       return json({ ok: true, breakdownRows: readCatchingBreakdown(breakdownSheet) });
     }
 
     if (body.action === 'kpiSummaryList') {
       const kpiSheet = spreadsheet.getSheetByName('KPI-Summary');
-      if (!kpiSheet) throw new Error('The KPI-Summary tab was not found in the Google Sheet.');
+      if (!kpiSheet) throw new Error('The KPI-Summary tab was not found in the database.');
       return json({ ok: true, kpiSummaryRows: readKpiSummary(kpiSheet) });
     }
 
@@ -101,7 +101,7 @@ function doPost(event) {
       const month = String(body.month ?? '').trim();
       if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) throw new Error('Provide a valid KPI month in YYYY-MM format.');
       const breakdownSheet = standards.pefPassRate.standard === null ? null : spreadsheet.getSheetByName('CatchingBreakdown');
-      if (standards.pefPassRate.standard !== null && !breakdownSheet) throw new Error('The CatchingBreakdown tab was not found in the Google Sheet.');
+      if (standards.pefPassRate.standard !== null && !breakdownSheet) throw new Error('The CatchingBreakdown tab was not found in the database.');
       return json({
         ok: true,
         kpiBatchPassSummaries: readKpiBatchPassSummaries(sheet, standards, breakdownSheet, month),
@@ -361,7 +361,7 @@ function saveKpiStatus(spreadsheet, metricKey, active) {
 
 function readKpiDashboard(spreadsheet, batchSheet, requestedMonth) {
   const summarySheet = spreadsheet.getSheetByName('KPI-Summary');
-  if (!summarySheet) throw new Error('The KPI-Summary tab was not found in the Google Sheet.');
+  if (!summarySheet) throw new Error('The KPI-Summary tab was not found in the database.');
   const standardsSheet = ensureKpiStandardsSheet(spreadsheet);
   const kpiSummaryRows = readKpiSummary(summarySheet).sort((a, b) => b.month.localeCompare(a.month));
   const kpiStandards = readKpiStandards(standardsSheet);
@@ -372,7 +372,7 @@ function readKpiDashboard(spreadsheet, batchSheet, requestedMonth) {
   const hasStandards = Object.keys(kpiStandards).some((key) => kpiStandards[key].standard !== null);
   if (month && hasStandards) {
     const breakdownSheet = kpiStandards.pefPassRate.standard === null ? null : spreadsheet.getSheetByName('CatchingBreakdown');
-    if (kpiStandards.pefPassRate.standard !== null && !breakdownSheet) throw new Error('The CatchingBreakdown tab was not found in the Google Sheet.');
+    if (kpiStandards.pefPassRate.standard !== null && !breakdownSheet) throw new Error('The CatchingBreakdown tab was not found in the database.');
     kpiBatchPassSummaries = readKpiBatchPassSummaries(batchSheet, kpiStandards, breakdownSheet, month);
   }
   return { month, kpiSummaryRows, kpiStandards, kpiBatchPassSummaries };

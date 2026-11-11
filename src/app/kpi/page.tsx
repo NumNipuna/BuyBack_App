@@ -14,6 +14,7 @@ import LogoutButton from "../components/logout-button";
 import { ThemeSwitcher } from "../components/theme-provider";
 import { computeMonthlyKpiResults, type CatchingReport, type MonthlyKpiResults } from "@/lib/kpi-monthly";
 import type { KpiStandardKey, KpiStandards, KpiSummaryRow } from "@/lib/google-sheets";
+import CopyrightFooter from "../components/copyright-footer";
 
 const emptyStandards: KpiStandards = {
   fcr: { standard: null },
@@ -208,7 +209,7 @@ export default function KpiPage() {
 
         <div className="page-content kpi-page-content">
           <div className="kpi-page-heading">
-            <div><div className="eyebrow">MONTHLY PERFORMANCE</div><h1>Key Performance Indicator</h1><p className="page-subtitle">Monthly Key Performance Indicator results from the KPI-Summary sheet.</p></div>
+            <div><div className="eyebrow">MONTHLY PERFORMANCE</div><h1>Key Performance Indicator</h1><p className="page-subtitle">Monthly Key Performance Indicator results from the database.</p></div>
             <label className="kpi-month-picker" htmlFor="kpi-month"><span><CalendarDays className="icon" aria-hidden /> Month</span>
               <select id="kpi-month" value={selectedMonth} onChange={(event) => setSelectedMonth(event.target.value)} disabled={!rows.length}>
                 {rows.map((row) => <option key={row.month} value={row.month}>{monthLabel(row.month)}</option>)}
@@ -220,7 +221,7 @@ export default function KpiPage() {
           {error && <div className="kpi-error" role="alert"><AlertCircle className="icon" aria-hidden />{error}</div>}
           {statusError && <div className="kpi-error" role="alert"><AlertCircle className="icon" aria-hidden />{statusError}</div>}
           {isLoading ? <KpiSkeleton />
-            : !error && !selectedRow ? <div className="kpi-state"><strong>No monthly Key Performance Indicator data</strong><span>Add a month and its values to the KPI-Summary tab.</span></div>
+            : !error && !selectedRow ? <div className="kpi-state"><strong>No monthly Key Performance Indicator data</strong><span>Add a month and its values to the database.</span></div>
               : selectedRow && <section className="kpi-grid" aria-label={`${monthLabel(selectedRow.month)} Key Performance Indicator results`}>
                 {metrics.map(({ key, label, image, icon: Icon }, index) => {
                   const rule = resultRules[key];
@@ -234,7 +235,7 @@ export default function KpiPage() {
                   const cardStatus = achieved === null ? "" : achieved ? " kpi-card-achieved" : " kpi-card-not-achieved";
                   // Achievement of the KPI against its own Standard, capped at 100% for the ring.
                   const achievement = result === null || standard === null || standard <= 0 ? null
-                    : rule.direction === "lower" ? (result <= 0 ? 100 : Math.min(100, standard / result * 100)) : Math.min(100, result / standard * 100);
+                    : rule.direction === "lower" ? (result <= 0 ? 200 : Math.min(200, standard / result * 100)) : Math.min(200, result / standard * 100);
                   const standardText = standard === null ? "Not set" : `${rule.direction === "lower" ? "≤" : "≥"} ${standard.toLocaleString("en", { maximumFractionDigits: rule.digits })}${rule.unit}`;
                   const resultText = (n: number) => `${n.toFixed(rule.digits)}${rule.unit}`;
                   const isActive = standards[key].active !== false;
@@ -291,16 +292,16 @@ export default function KpiPage() {
                       <div className="kpi-standard-value"><span>STANDARD</span><strong>{standardText}</strong></div>
                     </div>
                     <div className="kpi-card-donut-section" style={{ display: "grid", justifyItems: "center", gap: 9, margin: "4px 0 12px" }} aria-label={achievement === null ? `Achievement for ${label} is not available` : `${label} achievement is ${achievement.toFixed(0)} percent of its standard`}>
-                      <div key={achievement === null ? "pending" : "ready"} className={`kpi-donut ${achievement === null ? (monthlyResults === null && !reportsFailed ? "kpi-donut-loading" : "kpi-donut-empty") : `kpi-donut-animated kpi-donut-achv ${achieved ? "kpi-donut-achieved" : "kpi-donut-missed"}`}`} style={{ "--pass-deg": `${achievement === null ? 0 : achievement * 3.6}deg`, "--donut-delay": `${index * 110 + 350}ms`, width: "clamp(84px, 8vw, 98px)", height: "clamp(84px, 8vw, 98px)", minWidth: 84, minHeight: 84, flex: "none", position: "relative", display: "grid", placeItems: "center", borderRadius: "50%" } as React.CSSProperties} aria-hidden="true">
+                      <div key={achievement === null ? "pending" : "ready"} className={`kpi-donut ${achievement === null ? (monthlyResults === null && !reportsFailed ? "kpi-donut-loading" : "kpi-donut-empty") : `kpi-donut-animated kpi-donut-achv ${achieved ? "kpi-donut-achieved" : "kpi-donut-missed"}${achievement > 100 ? " kpi-donut-over" : ""}`}`} style={{ "--pass-deg": `${achievement === null ? 0 : Math.min(100, achievement) * 3.6}deg`, "--over-deg": `${achievement === null ? 0 : Math.max(0, achievement - 100) * 3.6}deg`, "--donut-delay": `${index * 110 + 350}ms`, width: "clamp(84px, 8vw, 98px)", height: "clamp(84px, 8vw, 98px)", minWidth: 84, minHeight: 84, flex: "none", position: "relative", display: "grid", placeItems: "center", borderRadius: "50%" } as React.CSSProperties} aria-hidden="true">
                         <span className="kpi-donut-hole" style={{ position: "absolute", inset: "11.5%", display: "grid", placeItems: "center", border: "1px solid var(--border)", borderRadius: "50%", background: "var(--hole-bg, var(--surface))", boxShadow: "inset 0 1px 5px rgba(0, 20, 55, .08)", color: "var(--text)", fontFamily: "var(--font-display), sans-serif", fontSize: "clamp(13px, 1.3vw, 16px)", fontWeight: 850, fontVariantNumeric: "tabular-nums" }}>
-                          {achievement !== null ? <AnimatedNumber key={`${selectedRow.month}-${key}-achv`} value={achievement} duration={900} delay={index * 110 + 350} render={(n) => `${achieved ? Math.round(n) : Math.floor(n)}%`} /> : <span className="kpi-donut-wait">{monthlyResults === null && !reportsFailed ? "…" : "—"}</span>}
+                          {achievement !== null ? <AnimatedNumber key={`${selectedRow.month}-${key}-achv`} value={achievement} duration={900} delay={index * 110 + 350} render={(n) => `${achieved ? Math.round(n) : Math.min(99, Math.floor(n))}%`} /> : <span className="kpi-donut-wait">{monthlyResults === null && !reportsFailed ? "…" : "—"}</span>}
                         </span>
                       </div>
                       <div className="kpi-donut-legend"><span>Achievement vs Standard</span></div>
                     </div>
                     <div className="kpi-card-footer">
                       <span className="kpi-month-tag">{monthLabel(selectedRow.month)}</span>
-                      <span className="kpi-footer-actions"><span>{openMetricBreakdown ? "Open breakdown" : "Monthly result"}</span>
+                      <span className="kpi-footer-actions">
                         <button className="kpi-edit-button" type="button" aria-label={`Edit ${label} standard`} title={`Edit ${label} standard`} onClick={() => openStandardEditor(key)}><Pencil className="icon" aria-hidden /></button>
                       </span>
                     </div>
@@ -333,6 +334,7 @@ export default function KpiPage() {
             </form>
           </section>
         </div>}
+        <CopyrightFooter />
       </main>
     </div>
   );

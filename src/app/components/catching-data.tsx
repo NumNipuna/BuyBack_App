@@ -8,6 +8,7 @@ import AppSidebar from "./app-sidebar";
 import { ThemeSwitcher } from "./theme-provider";
 import LogoutButton from "./logout-button";
 import AnimatedNumber from "./animated-number";
+import CopyrightFooter from "./copyright-footer";
 
 type CatchingForm = {
   catchingDate: string;
@@ -172,7 +173,7 @@ export default function CatchingData() {
       // Update the selected batch in place so its finalized values stay on the
       // same batch card and never become a new item at the end of the list.
       setBatches((current) => current.map((batch) => String(batch.id) === String(updatedBatch.id) ? updatedBatch : batch));
-      setMessage("Batch finalizing data saved in Google Sheets.");
+      setMessage("Batch finalizing data saved in the database.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not save batch finalizing data. Check the database connection.");
     } finally {
@@ -264,8 +265,9 @@ export default function CatchingData() {
             )}
           </section>
 
-          <div className="database-note"><div className="database-icon"><Database className="icon" aria-hidden /></div><div><strong>Google Sheets database</strong><p>Batch and catching details are saved in the configured batch sheet.</p></div></div>
+          <div className="database-note"><div className="database-icon"><Database className="icon" aria-hidden /></div><div><strong>Database</strong><p>Batch and catching details are saved in the database.</p></div></div>
         </div>
+        <CopyrightFooter />
       </main>
     </div>
   );

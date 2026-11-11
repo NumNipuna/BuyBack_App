@@ -292,6 +292,27 @@ svg.icon { width: 1em; height: 1em; flex: none; }
 /* Cards use most of the free vertical space under the grid (about 75%); extra height is shared around the donut. */
 .kpi-grid .kpi-card { min-height: max(500px, calc(100vh - 280px)); }
 .kpi-grid .kpi-card .kpi-card-donut-section { margin: auto 0; }
+.kpi-grid .kpi-card .kpi-card-value { text-align: center; }
+.kpi-grid .kpi-card .kpi-card-donut-section { flex: 1; align-content: center; margin: 0; }
+.breakdown-heading-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px 16px; }
+.breakdown-month-picker { padding-bottom: 0; }
+/* ---- Report export buttons (CSV / PDF) ---- */
+.report-heading-side { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 12px; }
+.report-export-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.report-export-button { display: inline-flex; align-items: center; gap: 7px; min-height: 40px; white-space: nowrap; }
+.report-export-button:disabled { opacity: .55; cursor: not-allowed; }
+.report-export-error { color: #c31922; font-size: 12px; font-weight: 700; }
+.page-copyright { margin: 26px 0 4px; padding-top: 14px; border-top: 1px solid var(--border); color: var(--muted); font-size: 12px; font-weight: 600; letter-spacing: .02em; text-align: center; }
+.main-area > .page-copyright { width: calc(100% - 2 * clamp(20px, 3vw, 48px)); max-width: calc(1180px - 2 * clamp(20px, 3vw, 48px)); margin: -30px auto 18px; }
+/* ---- Donut above 100%: the ring is full and the extra is drawn as a second, darker lap ---- */
+@property --over-deg { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+.kpi-donut-achv.kpi-donut-achieved { --achv-dark: #07703a; }
+.kpi-donut-achv.kpi-donut-over, .kpi-donut-achv.kpi-donut-over.kpi-donut-animated {
+  background:
+    conic-gradient(from 0deg, var(--achv-dark) 0deg, var(--achv) calc(var(--over-deg) * var(--kpi-sweep)), transparent calc(var(--over-deg) * var(--kpi-sweep)) 360deg),
+    conic-gradient(from 0deg, var(--achv-light) 0deg, var(--achv) 360deg);
+}
+.kpi-donut-achv.kpi-donut-over { transition: --over-deg .9s cubic-bezier(.22, 1, .36, 1); }
 @media (prefers-reduced-motion: reduce) { .logout-spinner { animation: none; } }
 
 /* ---------- Page heading ---------- */

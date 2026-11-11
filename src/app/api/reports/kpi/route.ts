@@ -12,9 +12,9 @@ export async function GET(request: Request) {
   } catch (error) {
     console.error("Failed to load KPI dashboard from Google Sheets", error);
     const message = error instanceof Error ? error.message : "";
-    if (message.startsWith("Google Apps Script")) return Response.json({ error: message }, { status: 502 });
+    if (message.startsWith("Database")) return Response.json({ error: message }, { status: 502 });
     if (error instanceof TypeError && error.message === "fetch failed") {
-      return Response.json({ error: "Google Sheets is taking too long to respond. Please try again in a moment." }, { status: 504 });
+      return Response.json({ error: "The database is taking too long to respond. Please try again in a moment." }, { status: 504 });
     }
     return Response.json({ error: "Could not load KPI dashboard data." }, { status: 500 });
   }

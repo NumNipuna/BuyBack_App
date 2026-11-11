@@ -30,7 +30,7 @@ function formatDate(value: string): string {
 const steps = [
   { title: "Register the batch", text: "Enter the input date, farmer, batch number, brand and number of chicks. Names are standardized in capitals as you type." },
   { title: "Record the catching", text: "Pick a date range, choose the batch, and enter its catching data in the same place." },
-  { title: "Find it in Google Sheets", text: "Each batch is saved to your Google Sheet, so the whole team works from one record." },
+  { title: "Find it in the database", text: "Each batch is saved to the database, so the whole team works from one record." },
 ];
 
 const modules = [
@@ -43,13 +43,13 @@ const modules = [
 const guarantees = [
   { icon: ShieldCheck, title: "Sign-in only", text: "Only authorized team members can open the portal or its data." },
   { icon: CaseUpper, title: "Consistent entries", text: "Farmer, batch and brand names are standardized in capitals, so records match." },
-  { icon: FileSpreadsheet, title: "Saved to Google Sheets", text: "Every batch is written to your Google Sheet when you save it." },
+  { icon: FileSpreadsheet, title: "Saved to the database", text: "Every batch is written to the database when you save it." },
 ];
 
 const faqs = [
   { q: "Who can use the portal?", a: "Authorized team members with an account. If you need access, contact your administrator." },
   { q: "What do I need to register a batch?", a: "The input date, farmer name, batch number, brand and number of input chicks." },
-  { q: "Where is my data saved?", a: "Batches are saved to Google Sheets, then appear in Catching Data so you can add their catching records." },
+  { q: "Where is my data saved?", a: "Batches are saved to the database, then appear in Catching Data so you can add their catching records." },
   { q: "When will Reports and KPI be available?", a: "Batch reports and monthly KPI results are available in the portal." },
 ];
 
@@ -72,7 +72,7 @@ async function BatchTicket() {
           <div className="lp-ticket-row"><dt>Brand</dt><dd>{batch.brand}</dd></div>
         </dl>
         <div className="lp-ticket-total"><span>Input chicks</span><strong>{batch.inputChicks.toLocaleString("en-US")}</strong></div>
-        <div className="lp-ticket-foot"><FileSpreadsheet className="icon" aria-hidden /> {live ? "Live from Google Sheets" : "Saved to Google Sheets · example"}</div>
+        <div className="lp-ticket-foot"><FileSpreadsheet className="icon" aria-hidden /> {live ? "Live from the database" : "Saved to the database · example"}</div>
       </aside>
   );
 }
@@ -112,7 +112,7 @@ export default function Home() {
             <div className="lp-hero-copy">
               <h1 id="hero-title" className="lp-rise">One record for every batch, from placement to catching.</h1>
               <p className="lp-lead lp-rise" style={{ "--d": "120ms" } as React.CSSProperties}>
-                Extension Department keeps farmer batch and catching data together and saves them straight to Google Sheets.
+                Extension Department keeps farmer batch and catching data together and saves them straight to the database.
               </p>
               <div className="lp-cta-row lp-rise" style={{ "--d": "240ms" } as React.CSSProperties}>
                 <Link href={portalHref} className="lp-btn lp-btn-gold">Sign in to the portal <ArrowRight className="icon" aria-hidden /></Link>
@@ -193,7 +193,7 @@ export default function Home() {
         <div className="lp-wrap lp-footer-inner">
           <div>
             <div className="lp-brand"><span className="brand-mark"><Image src="/logo.png" alt="IMO" width={713} height={482} unoptimized /></span><span className="brand-name">EXTENSION DEPARTMENT</span></div>
-            <p className="lp-footer-blurb">Batch and catching records, saved to Google Sheets.</p>
+            <p className="lp-footer-blurb">Batch and catching records, saved to the database.</p>
           </div>
           <nav aria-label="Footer">
             <a href="#how">How it works</a>

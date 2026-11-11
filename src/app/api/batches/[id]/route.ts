@@ -101,7 +101,7 @@ export async function PUT(
     return Response.json({ batch: toBatchRecord(result.rows[0]) });
   } catch (error) {
     console.error(`Failed to save catching data to ${process.env.DATA_STORE === "google_sheets" ? "Google Sheets" : "PostgreSQL"}`, error);
-    if (process.env.DATA_STORE === "google_sheets" && error instanceof Error && error.message.startsWith("Google Apps Script")) {
+    if (process.env.DATA_STORE === "google_sheets" && error instanceof Error && error.message.startsWith("Database")) {
       return Response.json({ error: error.message }, { status: 502 });
     }
     return Response.json({ error: "Could not save catching data to the database." }, { status: 500 });

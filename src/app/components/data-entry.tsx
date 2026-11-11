@@ -5,6 +5,7 @@ import { ArrowRight, ClipboardPlus, Database, Info } from "lucide-react";
 import AppSidebar from "./app-sidebar";
 import { ThemeSwitcher } from "./theme-provider";
 import LogoutButton from "./logout-button";
+import CopyrightFooter from "./copyright-footer";
 
 type BatchForm = {
   inputDate: string;
@@ -56,7 +57,7 @@ export default function DataEntry() {
       const result = await response.json();
       if (!response.ok) throw new Error(result.error ?? "Could not save the batch.");
       setForm(emptyForm);
-      setMessage("Batch saved in Google Sheets. It will appear in Catching Data.");
+      setMessage("Batch saved in the database. It will appear in Catching Data.");
     } catch (error) {
       setMessage(error instanceof Error ? error.message : "Could not save the batch. Check the database connection.");
     } finally {
@@ -139,9 +140,10 @@ export default function DataEntry() {
 
           <div className="database-note setup-note">
             <div className="database-icon"><Database className="icon" aria-hidden /></div>
-            <div><strong>Google Sheets database</strong><p>Batch details are saved in the configured batch sheet and can be used on the Catching Data page.</p></div>
+            <div><strong>Database</strong><p>Batch details are saved in the database and can be used on the Catching Data page.</p></div>
           </div>
         </div>
+        <CopyrightFooter />
       </main>
     </div>
   );

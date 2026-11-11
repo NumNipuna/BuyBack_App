@@ -34,7 +34,7 @@ export async function GET() {
     return Response.json({ batches: result.rows.map(toBatchRecord) });
   } catch (error) {
     console.error(`Failed to read batches from ${process.env.DATA_STORE === "google_sheets" ? "Google Sheets" : "PostgreSQL"}`, error);
-    if (process.env.DATA_STORE === "google_sheets" && error instanceof Error && error.message.startsWith("Google Apps Script")) {
+    if (process.env.DATA_STORE === "google_sheets" && error instanceof Error && error.message.startsWith("Database")) {
       return Response.json({ error: error.message }, { status: 502 });
     }
     return Response.json({ error: "Could not load batches from the database." }, { status: 500 });
@@ -82,7 +82,7 @@ export async function POST(request: Request) {
 
     return Response.json({ batch: toBatchRecord(result.rows[0]) }, { status: 201 });
   } catch (error) {
-    if (process.env.DATA_STORE === "google_sheets" && error instanceof Error && error.message.startsWith("Google Apps Script")) {
+    if (process.env.DATA_STORE === "google_sheets" && error instanceof Error && error.message.startsWith("Database")) {
       return Response.json({ error: error.message }, { status: 502 });
     }
     if (process.env.DATA_STORE === "google_sheets" && error instanceof Error && error.message.includes("already exists")) {

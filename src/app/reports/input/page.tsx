@@ -8,6 +8,9 @@ import { ThemeSwitcher } from "../../components/theme-provider";
 import LogoutButton from "../../components/logout-button";
 import AnimatedNumber from "../../components/animated-number";
 import ReportSkeleton from "../../components/report-skeleton";
+import ReportExportButtons from "../../components/report-export-buttons";
+import CopyrightFooter from "../../components/copyright-footer";
+import type { ReportExport } from "@/lib/report-export";
 
 type CompletionFilter = "all" | "complete" | "incomplete";
 
@@ -61,6 +64,25 @@ export default function BatchInputReportPage() {
         || String(a.batchNumber ?? "").localeCompare(String(b.batchNumber ?? ""), "en-US", { numeric: true }));
   }, [batches, completion, inputDateFrom, inputDateTo, search]);
 
+  function buildReport(): ReportExport {
+    return {
+      title: "Batch Input Report",
+      subtitle: "Input details only. Complete means catching details have been saved; incomplete means the batch is registered but catching is not saved yet.",
+      fileBase: "batch-input-report",
+      filters: [
+        completion !== "all" && `Catching status: ${completion === "complete" ? "Complete" : "Incomplete"}`,
+        search.trim() && `Search: ${search.trim()}`,
+        inputDateFrom && `Input date from: ${dateLabel(inputDateFrom)}`,
+        inputDateTo && `Input date to: ${dateLabel(inputDateTo)}`,
+      ].filter(Boolean) as string[],
+      columns: [{ header: "Input Date" }, { header: "Brand" }, { header: "Farmer" }, { header: "Batch No" }, { header: "Input Birds", numeric: true }],
+      rows: visibleBatches.map((batch) => [
+        dateLabel(batch.inputDate), batch.brand ?? "", batch.farmerName ?? "", String(batch.batchNumber ?? ""),
+        batch.inputChicks == null || !Number.isFinite(Number(batch.inputChicks)) ? "—" : new Intl.NumberFormat("en-US").format(Number(batch.inputChicks)),
+      ]),
+    };
+  }
+
   return (
     <div className="app-shell">
       <AppSidebar />
@@ -77,7 +99,10 @@ export default function BatchInputReportPage() {
               <h1>Batch Input Report</h1>
               <p className="page-subtitle">Input details only, with a filter for catching completion.</p>
             </div>
-            <div className="step-pill"><ClipboardList className="icon" aria-hidden /> INPUT DETAILS</div>
+            <div className="report-heading-side">
+              <ReportExportButtons disabled={isLoading || visibleBatches.length === 0} getReport={buildReport} />
+              <div className="step-pill"><ClipboardList className="icon" aria-hidden /> INPUT DETAILS</div>
+            </div>
           </div>
 
           <section className="report-toolbar input-report-toolbar" aria-label="Batch input report filters">
@@ -142,8 +167,9 @@ export default function BatchInputReportPage() {
 
           <div className="database-note report-database-note">
             <div className="database-icon"><ClipboardList className="icon" aria-hidden /></div>
-            <div><strong>Google Sheets data</strong><p>Input details are read from the configured batch sheet. The completion filter checks whether catching details were saved.</p></div>
+            <div><strong>Database records</strong><p>Input details are read from the database. The completion filter checks whether catching details were saved.</p></div>
           </div>
+          <CopyrightFooter />
         </div>
       </main>
     </div>

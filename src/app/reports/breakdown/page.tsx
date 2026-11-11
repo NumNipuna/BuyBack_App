@@ -7,6 +7,9 @@ import { ThemeSwitcher } from "../../components/theme-provider";
 import LogoutButton from "../../components/logout-button";
 import AnimatedNumber from "../../components/animated-number";
 import ReportSkeleton from "../../components/report-skeleton";
+import ReportExportButtons from "../../components/report-export-buttons";
+import CopyrightFooter from "../../components/copyright-footer";
+import type { PdfCell, ReportExport } from "@/lib/report-export";
 
 type BreakdownReportRow = {
   batch: { id: string; inputDate: string; farmerName: string; batchNumber: string; brand: string; inputChicks: number | null };
@@ -82,6 +85,37 @@ export default function CatchingBreakdownReportPage() {
 
   const matchedCount = visibleReports.filter((row) => row.breakdownRows.length > 0).length;
 
+  function buildReport(): ReportExport {
+    const rows: (string | number)[][] = [];
+    const pdfRows: PdfCell[][] = [];
+    for (const row of visibleReports) {
+      const details = row.breakdownRows.length ? row.breakdownRows : [null];
+      const batchCells = [dateLabel(row.batch.inputDate), String(row.batch.batchNumber ?? ""), numberLabel(row.batch.inputChicks, 0), row.batch.farmerName ?? ""];
+      details.forEach((detail, index) => {
+        const detailCells = [detail ? dateLabel(detail.date) : "—", detail?.billNo || "—", detail?.customerName || "—", detail ? numberLabel(detail.totalNob, 0) : "—"];
+        rows.push([...batchCells, ...detailCells]);
+        // In the PDF the batch cells are merged across that batch's breakdown rows.
+        pdfRows.push([...(index === 0 ? batchCells.map((content) => ({ content, rowSpan: details.length })) : []), ...detailCells]);
+      });
+    }
+    return {
+      title: "Input vs Catching Breakdown",
+      subtitle: "Input birds compared with the collected bird breakdown for each batch.",
+      fileBase: "input-vs-catching-breakdown",
+      landscape: true,
+      filters: [
+        search.trim() && `Search: ${search.trim()}`,
+        inputDateFrom && `Input date from: ${dateLabel(inputDateFrom)}`,
+        inputDateTo && `Input date to: ${dateLabel(inputDateTo)}`,
+        showOnlyMatched && "Only batches with breakdown",
+        `Matched / input batches: ${matchedCount}/${visibleReports.length}`,
+      ].filter(Boolean) as string[],
+      columns: [{ header: "Input Date" }, { header: "Batch No" }, { header: "Input Birds", numeric: true }, { header: "Farmer" }, { header: "Breakdown Date" }, { header: "Bill No" }, { header: "Customer Name" }, { header: "Total NOB", numeric: true }],
+      rows,
+      pdfRows,
+    };
+  }
+
   return (
     <div className="app-shell">
       <AppSidebar />
@@ -98,7 +132,10 @@ export default function CatchingBreakdownReportPage() {
               <h1>Input vs Catching Breakdown</h1>
               <p className="page-subtitle">Compare input birds with the collected bird breakdown for each batch.</p>
             </div>
-            <div className="step-pill"><BarChart3 className="icon" aria-hidden /> BIRD COMPARISON</div>
+            <div className="report-heading-side">
+              <ReportExportButtons disabled={isLoading || visibleReports.length === 0} getReport={buildReport} />
+              <div className="step-pill"><BarChart3 className="icon" aria-hidden /> BIRD COMPARISON</div>
+            </div>
           </div>
 
           <section className="report-toolbar breakdown-report-toolbar" aria-label="Input and catching breakdown report filters">
@@ -122,7 +159,7 @@ export default function CatchingBreakdownReportPage() {
           </section>
 
           <div className="report-caption-row">
-            <p>Input details are grouped by batch. Each CatchingBreakdown sheet row is shown separately with its own values.</p>
+            <p>Input details are grouped by batch. Each catching breakdown row is shown separately with its own values.</p>
             {error && <div className="report-error" role="alert"><AlertCircle className="icon" aria-hidden />{error}</div>}
           </div>
 
@@ -176,6 +213,7 @@ export default function CatchingBreakdownReportPage() {
             <div className="database-icon"><BarChart3 className="icon" aria-hidden /></div>
             <div><strong>Input and breakdown details</strong><p>Input details come from BuyBackBatches. Each matching CatchingBreakdown row is displayed individually by Batch No.</p></div>
           </div>
+          <CopyrightFooter />
         </div>
       </main>
     </div>

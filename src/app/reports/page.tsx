@@ -8,6 +8,9 @@ import { ThemeSwitcher } from "../components/theme-provider";
 import LogoutButton from "../components/logout-button";
 import AnimatedNumber from "../components/animated-number";
 import ReportSkeleton from "../components/report-skeleton";
+import ReportExportButtons from "../components/report-export-buttons";
+import CopyrightFooter from "../components/copyright-footer";
+import type { ReportExport } from "@/lib/report-export";
 
 function dateLabel(value?: string) {
   if (!value) return "—";
@@ -26,6 +29,16 @@ function averageAgeDays(batch: BatchRecord) {
   const catching = Date.parse(`${batch.catchingDate.slice(0, 10)}T00:00:00Z`);
   if (!Number.isFinite(input) || !Number.isFinite(catching) || catching < input) return null;
   return Math.floor((catching - input) / 86_400_000);
+}
+
+function mortalityPercentage(batch: BatchRecord) {
+  const calculated = batch.mortalityBird != null && batch.catchingBirds != null
+    ? (batch.catchingBirds + batch.mortalityBird) > 0
+      ? (batch.mortalityBird / (batch.catchingBirds + batch.mortalityBird)) * 100
+      : 0
+    : null;
+  // The sheet stores mortality as a fraction (0.017 = 1.70%); prefer the value derived from the bird counts.
+  return calculated ?? (batch.mortalityRate == null ? null : Math.abs(batch.mortalityRate) <= 1 ? batch.mortalityRate * 100 : batch.mortalityRate);
 }
 
 function batchRowKey(batch: BatchRecord, index: number) {
@@ -67,6 +80,33 @@ export default function ReportsPage() {
         || String(a.batchNumber ?? "").localeCompare(String(b.batchNumber ?? ""), "en-US", { numeric: true }));
   }, [batches, inputDateFrom, inputDateTo, search]);
 
+  function buildReport(): ReportExport {
+    return {
+      title: "Batch & Catching Report",
+      subtitle: "Batches with saved catching data. Average age is the days between Input Date and Catching Date; mortality is calculated from Mortality Bird and Catching Birds.",
+      fileBase: "batch-catching-report",
+      landscape: true,
+      filters: [search.trim() && `Search: ${search.trim()}`, inputDateFrom && `Input date from: ${dateLabel(inputDateFrom)}`, inputDateTo && `Input date to: ${dateLabel(inputDateTo)}`].filter(Boolean) as string[],
+      columns: [
+        { header: "Input Date" }, { header: "Brand" }, { header: "Farmer" }, { header: "Batch No" },
+        { header: "Input Birds", numeric: true }, { header: "Catching Date" }, { header: "Collected Birds", numeric: true },
+        { header: "Mortality", numeric: true }, { header: "Mortality %", numeric: true }, { header: "FCR", numeric: true },
+        { header: "Net Weight", numeric: true }, { header: "Avg Weight", numeric: true }, { header: "Avg Age (days)", numeric: true },
+        { header: "Feed / 1000 Birds", numeric: true }, { header: "Total Feed Bags", numeric: true },
+      ],
+      rows: visibleBatches.map((batch) => {
+        const mortalityPercent = mortalityPercentage(batch);
+        return [
+          dateLabel(batch.inputDate), batch.brand ?? "", batch.farmerName ?? "", String(batch.batchNumber ?? ""),
+          numberLabel(batch.inputChicks, 0), dateLabel(batch.catchingDate), numberLabel(batch.catchingBirds, 0),
+          numberLabel(batch.mortalityBird, 0), mortalityPercent == null ? "—" : `${mortalityPercent.toFixed(2)}%`, numberLabel(batch.fcr),
+          numberLabel(batch.netWeight), numberLabel(batch.averageWeight, 2), numberLabel(averageAgeDays(batch), 0),
+          numberLabel(batch.feedBagsPer1000), numberLabel(batch.totalFeedBagQuantity),
+        ];
+      }),
+    };
+  }
+
   return (
     <div className="app-shell">
       <AppSidebar />
@@ -83,7 +123,10 @@ export default function ReportsPage() {
               <h1>Batch &amp; Catching Report</h1>
               <p className="page-subtitle">Only batches with saved catching data are included in this report.</p>
             </div>
-            <div className="step-pill"><BarChart3 className="icon" aria-hidden /> BATCH REPORT</div>
+            <div className="report-heading-side">
+              <ReportExportButtons disabled={isLoading || visibleBatches.length === 0} getReport={buildReport} />
+              <div className="step-pill"><BarChart3 className="icon" aria-hidden /> BATCH REPORT</div>
+            </div>
           </div>
 
           <section className="report-toolbar" aria-label="Report filters">
@@ -134,13 +177,7 @@ export default function ReportsPage() {
                   </tr></thead>
                   <tbody>
                     {visibleBatches.map((batch, index) => {
-                      const calculatedMortalityRate = batch.mortalityBird != null && batch.catchingBirds != null
-                        ? (batch.catchingBirds + batch.mortalityBird) > 0
-                          ? (batch.mortalityBird / (batch.catchingBirds + batch.mortalityBird)) * 100
-                          : 0
-                        : null;
-                      // The sheet stores mortality as a fraction (0.017 = 1.70%); prefer the value derived from the bird counts.
-                      const mortalityPercentage = calculatedMortalityRate ?? (batch.mortalityRate == null ? null : Math.abs(batch.mortalityRate) <= 1 ? batch.mortalityRate * 100 : batch.mortalityRate);
+                      const mortalityPercent = mortalityPercentage(batch);
                       return (
                         <tr key={batchRowKey(batch, index)}>
                           <td className="date-cell">{dateLabel(batch.inputDate)}</td>
@@ -151,7 +188,7 @@ export default function ReportsPage() {
                           <td className="date-cell">{dateLabel(batch.catchingDate)}</td>
                           <td className="numeric">{numberLabel(batch.catchingBirds, 0)}</td>
                           <td className="numeric">{numberLabel(batch.mortalityBird, 0)}</td>
-                          <td className="numeric">{mortalityPercentage == null ? "—" : `${mortalityPercentage.toFixed(2)}%`}</td>
+                          <td className="numeric">{mortalityPercent == null ? "—" : `${mortalityPercent.toFixed(2)}%`}</td>
                           <td className="numeric">{numberLabel(batch.fcr)}</td>
                           <td className="numeric">{numberLabel(batch.netWeight)}</td>
                           <td className="numeric">{numberLabel(batch.averageWeight, 2)}</td>
@@ -169,8 +206,9 @@ export default function ReportsPage() {
 
           <div className="database-note report-database-note">
             <div className="database-icon"><BarChart3 className="icon" aria-hidden /></div>
-            <div><strong>Google Sheets data</strong><p>Report rows come from the configured batch sheet and update when batch or catching details are saved.</p></div>
+            <div><strong>Database records</strong><p>Report rows come from the database and update when batch or catching details are saved.</p></div>
           </div>
+          <CopyrightFooter />
         </div>
       </main>
     </div>
