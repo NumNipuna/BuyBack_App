@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { authenticateUser } from "@/lib/auth";
-import { createSessionToken, SESSION_COOKIE, SESSION_MAX_AGE_SECONDS } from "@/lib/session";
+import { createSessionToken, SESSION_COOKIE } from "@/lib/session";
 
 export async function POST(request: Request) {
   let body: { username?: unknown; password?: unknown };
@@ -29,7 +29,7 @@ export async function POST(request: Request) {
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
     path: "/",
-    maxAge: SESSION_MAX_AGE_SECONDS,
+    // No maxAge: a session cookie, so closing the browser signs the user out.
   });
   return response;
 }
