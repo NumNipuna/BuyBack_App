@@ -200,7 +200,6 @@ function PefWeightScatter({ data, standard }: { data: PefDatum[]; standard: numb
 export default function PefBreakdownClient({ month }: { month: string }) {
   const [batches, setBatches] = useState<BatchRecord[]>([]);
   const [breakdownMetricsByBatch, setBreakdownMetricsByBatch] = useState<Record<string, { averageAge: number; ageNob: number; catchingBirds: number }>>({});
-  const [selectedPefIndex, setSelectedPefIndex] = useState(0);
   const [standard, setStandard] = useState<number | null>(null);
   const [error, setError] = useState("");
   const [isLoading, setIsLoading] = useState(true);
@@ -294,7 +293,6 @@ export default function PefBreakdownClient({ month }: { month: string }) {
       pef: pef !== null && Number.isFinite(pef) ? pef : null,
     };
   }, [pefData]);
-  const selectedPef = pefData[selectedPefIndex] ?? pefData[0] ?? null;
   const achieved = standard === null || monthlyPefCalculation.pef === null ? null : monthlyPefCalculation.pef >= standard;
   const achievementLabel = achieved === null ? standard === null ? "Standard not set" : "No Data" : achieved ? "Achieved" : "Not Achieved";
 
@@ -313,25 +311,7 @@ export default function PefBreakdownClient({ month }: { month: string }) {
                 <div className="fcr-formula fcr-formula-raw"><span>EPEF</span><span className="fcr-equals">=</span><span className="fcr-fraction"><span>Livability (%) × Average Live Weight (kg) × 100</span><i /><span>Age (days) × FCR</span></span></div>
                 <div className="fcr-formula fcr-formula-weighted"><span>Livability</span><span className="fcr-equals">=</span><span className="fcr-fraction"><span>Catching Birds</span><i /><span>Input Chicks</span></span><span className="mortality-percent">× 100</span></div>
               </div>
-              <div className="pef-value-substitution">
-                <div className="pef-value-substitution-heading"><span>VALUE SUBSTITUTION</span>
-                  {pefData.length > 0 && <label>Batch
-                    <select value={Math.min(selectedPefIndex, pefData.length - 1)} onChange={(event) => setSelectedPefIndex(Number(event.target.value))} aria-label="Choose a batch for EPEF value substitution">
-                      {pefData.map((item, index) => <option key={`${item.batch.batchNumber}-${index}`} value={index}>#{item.batch.batchNumber} · {item.batch.farmerName}</option>)}
-                    </select>
-                  </label>}
-                </div>
-                {selectedPef ? <div className="pef-value-substitution-flow">
-                  <div className="pef-value-substitution-fraction">
-                    <strong>{numberLabel(selectedPef.livability, 2)}% × {numberLabel(selectedPef.averageWeight, 2)} kg × 100</strong>
-                    <i />
-                    <strong>{numberLabel(selectedPef.age, 2)} days × {numberLabel(selectedPef.fcr, 3)}</strong>
-                  </div>
-                  <span>=</span>
-                  <div className="pef-value-substitution-answer"><small>EPEF · BATCH #{selectedPef.batch.batchNumber}</small><strong>{numberLabel(selectedPef.value, 2)}</strong></div>
-                </div> : <div className="fcr-chart-empty">No complete batch values are available for substitution.</div>}
-              </div>
-              <p className="fcr-source-note"><Database className="icon" aria-hidden /> Batch Age is the NOB-weighted average from <strong>CatchingBreakdown</strong> (Age × Total NOB ÷ Total NOB). Other formula inputs are from <strong>BuyBackBatches</strong>.</p>
+              <p className="fcr-source-note"><Database className="icon" aria-hidden /><span>Batch Age is the NOB-weighted average from <strong>CatchingBreakdown</strong> (Age × Total NOB ÷ Total NOB). Other formula inputs are from <strong>BuyBackBatches</strong>.</span></p>
             </article>
             <article className={`fcr-info-panel fcr-weighted-result-panel${achieved === null ? " fcr-weighted-result-pending" : achieved ? " fcr-weighted-result-achieved" : " fcr-weighted-result-not-achieved"}`}>
               <div className="fcr-result-panel-heading">

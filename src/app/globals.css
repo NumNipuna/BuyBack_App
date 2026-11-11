@@ -1086,6 +1086,13 @@ h1 { font-size: clamp(28px, 3.2vw, 38px); font-weight: 700; line-height: 1.12; l
 .bl-skel-chart { grid-column: span 2; height: 220px; border-radius: 18px; }
 @media (max-width: 760px) { .bl-skeleton { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bl-skel-chart { grid-column: 1 / -1; } }
 
+/* EPEF breakdown: left formulas panel fills the height of the monthly result panel */
+.pef-breakdown-page .fcr-formula-panel { display: flex; flex-direction: column; }
+.pef-breakdown-page .fcr-formula-panel .fcr-formula-stack { flex: 1; grid-template-rows: 1fr 1fr; margin: 16px 0; }
+.pef-breakdown-page .fcr-formula-panel .fcr-formula { min-height: 120px; padding: 18px 20px; }
+.pef-breakdown-page .fcr-formula-panel .fcr-fraction { font-size: 15px; gap: 10px; }
+.pef-breakdown-page .fcr-formula-panel .fcr-source-note { display: block; padding: 13px 15px; }
+.pef-breakdown-page .fcr-formula-panel .fcr-source-note .icon { display: inline-block; margin: -2px 6px 0 0; vertical-align: middle; }
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; animation: none !important; }
 }
