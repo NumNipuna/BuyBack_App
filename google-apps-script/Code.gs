@@ -5,6 +5,8 @@ const HEADERS = [
   'averageWeight', 'feedBagsPer1000', 'totalFeedBagQuantity', 'mortalityRate',
 ];
 const KPI_STANDARD_HEADERS = ['metricKey', 'standard', 'standardRate', 'updatedAt', 'status'];
+const VERIFIED_SHEET_NAME = 'VerifiedCatching';
+const VERIFIED_HEADERS = ['Verified At', 'Date', 'Farmer Name', 'Batch No', 'Customer Name', 'Bill No', 'Total NOB', 'Total Weight', 'Total Price', 'Total Amount', 'Input Date', 'Copy No', 'Edited', 'Source Key'];
 const KPI_METRIC_KEYS = ['fcr', 'averageWeight', 'mortalityRate', 'pefPassRate'];
 
 function setup() {
@@ -76,6 +78,24 @@ function doPost(event) {
       const breakdownSheet = spreadsheet.getSheetByName('CatchingBreakdown');
       if (!breakdownSheet) throw new Error('The CatchingBreakdown tab was not found in the database.');
       return json({ ok: true, breakdownRows: readCatchingBreakdown(breakdownSheet) });
+    }
+
+    if (body.action === 'catchingVerifyList') {
+      const source = spreadsheet.getSheetByName('CatchingBreakdown');
+      if (!source) throw new Error('The CatchingBreakdown tab was not found in the database.');
+      return json({ ok: true, verifyRows: readCatchingVerifyRows(source), verifiedKeys: readVerifiedKeys(spreadsheet) });
+    }
+
+    if (body.action === 'verifiedList') {
+      return json({ ok: true, verifyRows: readVerifiedRows(spreadsheet) });
+    }
+
+    if (body.action === 'catchingVerifySave') {
+      lock.waitLock(10000);
+      const source = spreadsheet.getSheetByName('CatchingBreakdown');
+      if (!source) throw new Error('The CatchingBreakdown tab was not found in the database.');
+      const result = saveVerifiedCatching(spreadsheet, source, body.keys, body.edits);
+      return json({ ok: true, saved: result.saved, skipped: result.skipped, verifiedKeys: result.verifiedKeys });
     }
 
     if (body.action === 'kpiSummaryList') {
@@ -173,6 +193,140 @@ function doPost(event) {
   } finally {
     if (lock.hasLock()) lock.releaseLock();
   }
+}
+
+// Identical rows (same date, batch and bill) get copy numbers 0, 1, ... in sheet order,
+// so each of them can be verified on its own.
+function verifyKey(date, batchNumber, billNo, copy) {
+  return [date, String(batchNumber).trim(), String(billNo).trim(), copy || 0].join('|');
+}
+
+function withCopyNumbers(rows) {
+  const seen = {};
+  return rows.map((row) => {
+    const base = verifyKey(row.date, row.batchNumber, row.billNo, 0);
+    const copy = seen[base] || 0;
+    seen[base] = copy + 1;
+    return Object.assign({}, row, { copy: copy, key: verifyKey(row.date, row.batchNumber, row.billNo, copy) });
+  });
+}
+
+// Reads the CatchingBreakdown tab for the verification page. Columns are found by header name,
+// so hidden or reordered columns do not matter.
+function readCatchingVerifyRows(sheet) {
+  const lastRow = sheet.getLastRow();
+  const lastColumn = sheet.getLastColumn();
+  const values = lastRow < 2 || lastColumn < 1 ? [] : sheet.getRange(1, 1, lastRow, lastColumn).getValues();
+  if (values.length < 2) return [];
+  const headers = values[0].map(normalizeHeader);
+  const column = (...names) => headers.findIndex((header) => names.map(normalizeHeader).includes(header));
+  const c = {
+    date: column('Date'), farmerName: column('Farmer Name', 'Farmer'), batchNumber: column('Batch No', 'Batch Number'),
+    customerName: column('Customer Name', 'Customer'), billNo: column('Bill No', 'Bill Number'), totalNob: column('Total NOB'),
+    totalWeight: column('Total Weight'), totalPrice: column('Total Price'), totalAmount: column('Total Amount'),
+    inputDate: column('InputDate', 'Input Date'),
+  };
+  if (c.date < 0 || c.batchNumber < 0 || c.billNo < 0 || c.totalNob < 0 || c.totalWeight < 0 || c.totalPrice < 0 || c.totalAmount < 0) {
+    throw new Error('CatchingBreakdown needs Date, Batch No, Bill No, Total NOB, Total Weight, Total Price and Total Amount columns in row 1.');
+  }
+  return withCopyNumbers(values.slice(1)
+    .filter((row) => String(row[c.batchNumber] ?? '').trim() !== '')
+    .map((row) => {
+      const dateValue = row[c.date];
+      const date = dateValue instanceof Date ? asIsoDate(dateValue) : String(dateValue ?? '').slice(0, 10);
+      const inputValue = c.inputDate < 0 ? '' : row[c.inputDate];
+      return {
+        date: date,
+        inputDate: inputValue instanceof Date ? asIsoDate(inputValue) : String(inputValue ?? '').slice(0, 10),
+        farmerName: stringCell(row, c.farmerName),
+        batchNumber: stringCell(row, c.batchNumber).trim(),
+        customerName: stringCell(row, c.customerName),
+        billNo: stringCell(row, c.billNo).trim(),
+        totalNob: numericCell(row, c.totalNob),
+        totalWeight: numericCell(row, c.totalWeight),
+        totalPrice: numericCell(row, c.totalPrice),
+        totalAmount: numericCell(row, c.totalAmount),
+      };
+    }));
+}
+
+function readVerifiedKeys(spreadsheet) {
+  const sheet = spreadsheet.getSheetByName(VERIFIED_SHEET_NAME);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  const seen = {};
+  return sheet.getRange(2, 2, sheet.getLastRow() - 1, 13).getValues().map((row) => {
+    // Rows saved with a Source Key use it (it stays valid even if the bill was edited before saving).
+    if (String(row[12] ?? '') !== '') return String(row[12]);
+    const date = row[0] instanceof Date ? asIsoDate(row[0]) : String(row[0]).slice(0, 10);
+    const base = verifyKey(date, row[2], row[4], 0);
+    // Rows saved before copy numbers existed have no value: count them in order.
+    const copy = row[10] === '' || row[10] === null ? (seen[base] || 0) : Number(row[10]);
+    seen[base] = Math.max(seen[base] || 0, copy + 1);
+    return verifyKey(date, row[2], row[4], copy);
+  });
+}
+
+// The saved (verified, possibly corrected) rows, used by the Input vs Catching Breakdown report.
+function readVerifiedRows(spreadsheet) {
+  const sheet = spreadsheet.getSheetByName(VERIFIED_SHEET_NAME);
+  if (!sheet || sheet.getLastRow() < 2) return [];
+  const asDate = (value) => value instanceof Date ? asIsoDate(value) : String(value ?? '').slice(0, 10);
+  return sheet.getRange(2, 1, sheet.getLastRow() - 1, VERIFIED_HEADERS.length).getValues()
+    .filter((row) => String(row[3] ?? '').trim() !== '')
+    .map((row) => ({
+      date: asDate(row[1]),
+      inputDate: asDate(row[10]),
+      farmerName: String(row[2] ?? ''),
+      batchNumber: String(row[3] ?? '').trim(),
+      customerName: String(row[4] ?? ''),
+      billNo: String(row[5] ?? '').trim(),
+      totalNob: Number(row[6]) || 0,
+      totalWeight: Number(row[7]) || 0,
+      totalPrice: Number(row[8]) || 0,
+      totalAmount: Number(row[9]) || 0,
+      key: '',
+    }));
+}
+
+// Copies the chosen CatchingBreakdown rows (by date|batch|bill key) into the VerifiedCatching tab.
+// Values are re-read from the source tab here, so what is saved is exactly what is in the sheet.
+function saveVerifiedCatching(spreadsheet, source, keys, edits) {
+  if (!Array.isArray(keys) || keys.length === 0) throw new Error('Choose at least one batch to verify.');
+  let target = spreadsheet.getSheetByName(VERIFIED_SHEET_NAME);
+  if (!target) target = spreadsheet.insertSheet(VERIFIED_SHEET_NAME);
+  if (target.getLastRow() === 0) target.appendRow(VERIFIED_HEADERS);
+  const wanted = {};
+  keys.forEach((key) => { wanted[String(key)] = true; });
+  const done = {};
+  readVerifiedKeys(spreadsheet).forEach((key) => { done[key] = true; });
+  const changes = edits && typeof edits === 'object' ? edits : {};
+  const now = new Date();
+  const rows = [];
+  let skipped = 0;
+  readCatchingVerifyRows(source).forEach((row) => {
+    const key = row.key;
+    if (!wanted[key]) return;
+    if (done[key]) { skipped += 1; return; }
+    done[key] = true;
+    const change = changes[key];
+    const edited = change && typeof change === 'object';
+    const value = Object.assign({}, row);
+    if (edited) {
+      // Only these fields can be corrected, and numbers must be valid.
+      if (typeof change.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(change.date)) value.date = change.date;
+      if (typeof change.billNo === 'string') value.billNo = change.billNo.trim();
+      if (typeof change.customerName === 'string') value.customerName = change.customerName.trim();
+      ['totalNob', 'totalWeight', 'totalPrice', 'totalAmount'].forEach((field) => {
+        if (change[field] === undefined || change[field] === null || change[field] === '') return;
+        const number = Number(change[field]);
+        if (!isFinite(number) || number < 0) throw new Error('Edited values must be valid numbers.');
+        value[field] = number;
+      });
+    }
+    rows.push([now, value.date, row.farmerName, row.batchNumber, value.customerName, value.billNo, value.totalNob, value.totalWeight, value.totalPrice, value.totalAmount, row.inputDate, row.copy, edited ? 'Yes' : '', key]);
+  });
+  if (rows.length) target.getRange(target.getLastRow() + 1, 1, rows.length, VERIFIED_HEADERS.length).setValues(rows);
+  return { saved: rows.length, skipped: skipped, verifiedKeys: readVerifiedKeys(spreadsheet) };
 }
 
 function readCatchingBreakdown(sheet) {

@@ -293,7 +293,7 @@ export default function FcrBreakdownClient({ month }: { month: string }) {
               <article className="fcr-info-panel fcr-formula-panel">
                 <div className="fcr-panel-kicker"><Scale className="icon" aria-hidden /> FCR FORMULAS</div>
                 <div className="fcr-formula-stack">
-                  <div className="fcr-formula fcr-formula-raw"><span>FCR</span><span className="fcr-equals">=</span><span className="fcr-fraction"><span>Total Feed Consumed</span><i /><span>Total Weight Gain</span></span></div>
+                  <div className="fcr-formula fcr-formula-raw"><span>FCR</span><span className="fcr-equals">=</span><span className="fcr-fraction"><span>Total Feed Consumed</span><i /><span>Total Weight</span></span></div>
                   <div className="fcr-formula fcr-formula-weighted"><span>Weighted FCR</span><span className="fcr-equals">=</span><span className="fcr-fraction"><span>Σ (FCR × Net Weight)</span><i /><span>Σ Net Weight</span></span></div>
                 </div>
                 <p className="fcr-source-note"><Database className="icon" aria-hidden /> Batch FCR values used in this page come directly from <strong>Yalu ERP</strong>.</p>
@@ -309,7 +309,7 @@ export default function FcrBreakdownClient({ month }: { month: string }) {
                   <span className="fcr-substitution-equals">=</span>
                   <div className="fcr-answer-value"><span>AVERAGE ERP FCR</span><strong>{numberLabel(weightedAverageFcr, 3)}</strong></div>
                 </div>
-                <div className="fcr-result-meta"><div className="fcr-weighted-standard"><span>STANDARD</span><strong>{standard === null ? "Not set" : `≤ ${numberLabel(standard, 3)}`}</strong></div><p className="fcr-assumption-note"><Info className="icon" aria-hidden /> Weighted from {weightedFcrRows.length} batches with ERP FCR and positive Net Weight.</p></div>
+                <div className="fcr-result-meta"><div className="fcr-weighted-standard"><span>STANDARD</span><strong>{standard === null ? "Not set" : `≤ ${numberLabel(standard, 3)}`}</strong></div><p className="fcr-assumption-note"><Info className="icon" aria-hidden /> Weighted from {weightedFcrRows.length} batches with FCRand positive Net Weight.</p></div>
               </article>
             </section>
 
@@ -324,7 +324,7 @@ export default function FcrBreakdownClient({ month }: { month: string }) {
             {standard !== null && <div className="fcr-pass-fail-summary"><span><i className="fcr-legend-dot fcr-legend-pass" />Pass <strong>{passCount}</strong></span><span><i className="fcr-legend-dot fcr-legend-fail" />Fail <strong>{failCount}</strong></span><small>For this batch breakdown, FCR at or below the saved Standard is counted as Pass.</small></div>}
 
             <section className="fcr-chart-grid" aria-label="FCR visual breakdown charts">
-              <VerticalBatchChart title="FCR by Batch" subtitle="Compare Yalu ERP FCR values with the saved Standard line." metricLabel="FCR (Yalu ERP)" data={fcrData} color="#2379c9" standard={standard} />
+              <VerticalBatchChart title="FCR by Batch" subtitle="Compare Yalu FCRvalues with the saved Standard line." metricLabel="FCR (Yalu ERP)" data={fcrData} color="#2379c9" standard={standard} />
               <VerticalBatchChart title="Net Weight by Batch" subtitle="Compare production weight across batches." metricLabel="Net Weight (kg)" data={netWeightData} color="#8059c7" />
               <ScatterChart data={feedBagsPerThousandData} standard={standard} />
               <FeedBagsChart data={totalFeedData} />

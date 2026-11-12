@@ -96,9 +96,9 @@ function BatchPefChart({ data, standard }: { data: PefDatum[]; standard: number 
   const standardY = standard === null ? null : top + plotHeight - standard / maxValue * plotHeight;
 
   return <section className="fcr-chart-panel pef-batch-chart-panel">
-    <div className="fcr-chart-heading"><div><h2>Batch-wise EPEF Comparison</h2><p>Compare formula-calculated EPEF across batches against the saved Standard.</p></div><span>{data.length} batches</span></div>
-    {data.length === 0 ? <div className="fcr-chart-empty">No batches have all inputs required to calculate EPEF.</div> : <div className="fcr-chart-scroll">
-      <svg className="fcr-chart-svg pef-chart-svg" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="EPEF comparison by batch">
+    <div className="fcr-chart-heading"><div><h2>Batch-wise PEF Comparison</h2><p>Compare formula-calculated PEF across batches against the saved Standard.</p></div><span>{data.length} batches</span></div>
+    {data.length === 0 ? <div className="fcr-chart-empty">No batches have all inputs required to calculate PEF.</div> : <div className="fcr-chart-scroll">
+      <svg className="fcr-chart-svg pef-chart-svg" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="PEF comparison by batch">
         <defs><linearGradient id="pef-pass-gradient" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stopColor="#159653" /><stop offset="100%" stopColor="#42d987" /></linearGradient><linearGradient id="pef-fail-gradient" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stopColor="#c92e39" /><stop offset="100%" stopColor="#ff7478" /></linearGradient></defs>
         {[0, 1, 2, 3, 4].map((tick) => {
           const y = top + plotHeight * tick / 4;
@@ -114,15 +114,15 @@ function BatchPefChart({ data, standard }: { data: PefDatum[]; standard: number 
           const extra = [{ label: "Age", value: `${item.age} days` }, { label: "Livability", value: `${numberLabel(item.livability, 2)}%` }, { label: "FCR", value: numberLabel(item.fcr, 3) }];
           return <g key={`${item.batch.batchNumber}-${index}`}>
             <rect x={x} y={y} width={barWidth} height={Math.max(1, barHeight)} rx="4" fill={fill} tabIndex={0}
-              onMouseEnter={(event) => tooltip.show(event, item.batch, "Calculated EPEF", numberLabel(item.value, 2), status, undefined, extra)} onMouseMove={tooltip.move} onMouseLeave={tooltip.hide}
-              onFocus={(event) => tooltip.show(event, item.batch, "Calculated EPEF", numberLabel(item.value, 2), status, undefined, extra)} onBlur={tooltip.hide} />
+              onMouseEnter={(event) => tooltip.show(event, item.batch, "Calculated PEF", numberLabel(item.value, 2), status, undefined, extra)} onMouseMove={tooltip.move} onMouseLeave={tooltip.hide}
+              onFocus={(event) => tooltip.show(event, item.batch, "Calculated PEF", numberLabel(item.value, 2), status, undefined, extra)} onBlur={tooltip.hide} />
             <text transform={`translate(${x + barWidth / 2},${top + plotHeight + 15}) rotate(-48)`} textAnchor="end" className="fcr-chart-batch-label">{item.batch.batchNumber}</text>
           </g>;
         })}
         {standardY !== null && <line x1={left} x2={width - right} y1={standardY} y2={standardY} className="fcr-chart-standard-line" />}
       </svg>
     </div>}
-    {standard !== null && <div className="fcr-chart-legend"><span><i className="fcr-legend-dot fcr-legend-pass" />EPEF ≥ Standard (pass)</span><span><i className="fcr-legend-dot fcr-legend-fail" />EPEF &lt; Standard (fail)</span><span><i className="fcr-legend-line" />Standard line</span></div>}
+    {standard !== null && <div className="fcr-chart-legend"><span><i className="fcr-legend-dot fcr-legend-pass" />PEF ≥ Standard (pass)</span><span><i className="fcr-legend-dot fcr-legend-fail" />PEF &lt; Standard (fail)</span><span><i className="fcr-legend-line" />Standard line</span></div>}
     <BatchChartTooltip tooltip={tooltip.tooltip} />
   </section>;
 }
@@ -133,13 +133,13 @@ function PassedFailedChart({ passed, failed, total, standardIsSet }: { passed: n
     ? "conic-gradient(#cbd5e1 0deg 360deg)"
     : `conic-gradient(#20bd69 0deg ${passedPercent * 3.6}deg, #f0444b ${passedPercent * 3.6}deg 360deg)`;
   return <section className="fcr-chart-panel pef-pass-fail-panel">
-    <div className="fcr-chart-heading"><div><h2>Passed vs Failed Batches</h2><p>{standardIsSet ? "Calculated EPEF is compared with the saved Standard." : "Set a EPEF Standard to evaluate batches."}</p></div><span>{standardIsSet ? `${total} evaluated` : `${total} calculated`}</span></div>
+    <div className="fcr-chart-heading"><div><h2>Passed vs Failed Batches</h2><p>{standardIsSet ? "Calculated PEF is compared with the saved Standard." : "Set a PEF Standard to evaluate batches."}</p></div><span>{standardIsSet ? `${total} evaluated` : `${total} calculated`}</span></div>
     <div className="pef-pass-fail-content">
-      <div className="pef-pass-fail-donut" style={{ background: conic }} role="img" aria-label={standardIsSet ? `${passed} passed and ${failed} failed batches` : "EPEF Standard not set"}>
+      <div className="pef-pass-fail-donut" style={{ background: conic }} role="img" aria-label={standardIsSet ? `${passed} passed and ${failed} failed batches` : "PEF Standard not set"}>
         <div><strong>{standardIsSet ? `${passed}/${total}` : total}</strong><span>{standardIsSet ? "PASSED" : "BATCHES"}</span></div>
       </div>
       <div className="pef-pass-fail-legend">
-        {standardIsSet ? <><div><i className="fcr-legend-dot fcr-legend-pass" /><span>Passed</span><strong>{passed}</strong></div><div><i className="fcr-legend-dot fcr-legend-fail" /><span>Failed</span><strong>{failed}</strong></div><small>Pass condition: EPEF ≥ {"saved Standard"}</small></> : <><div><i className="fcr-legend-dot fcr-legend-neutral" /><span>Standard not set</span><strong>—</strong></div><small>All {total} EPEF values are calculated, but pass/fail is unavailable.</small></>}
+        {standardIsSet ? <><div><i className="fcr-legend-dot fcr-legend-pass" /><span>Passed</span><strong>{passed}</strong></div><div><i className="fcr-legend-dot fcr-legend-fail" /><span>Failed</span><strong>{failed}</strong></div><small>Pass condition: PEF ≥ {"saved Standard"}</small></> : <><div><i className="fcr-legend-dot fcr-legend-neutral" /><span>Standard not set</span><strong>—</strong></div><small>All {total} PEF values are calculated, but pass/fail is unavailable.</small></>}
       </div>
     </div>
   </section>;
@@ -169,9 +169,9 @@ function PefWeightScatter({ data, standard }: { data: PefDatum[]; standard: numb
   const yPos = (value: number) => top + plotHeight - (value - yMin) / (yMax - yMin || 1) * plotHeight;
 
   return <section className="fcr-chart-panel">
-    <div className="fcr-chart-heading"><div><h2>EPEF vs Average Bird Weight</h2><p>Explore how average live weight relates to EPEF.</p></div><span>{data.length} batches</span></div>
-    {data.length === 0 ? <div className="fcr-chart-empty">No batches have both a calculated EPEF and Average Weight.</div> : <div className="fcr-scatter-wrap">
-      <svg className="fcr-scatter-svg" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Scatter plot of EPEF against average bird weight">
+    <div className="fcr-chart-heading"><div><h2>PEF vs Average Bird Weight</h2><p>Explore how average live weight relates to PEF.</p></div><span>{data.length} batches</span></div>
+    {data.length === 0 ? <div className="fcr-chart-empty">No batches have both a calculated PEF and Average Weight.</div> : <div className="fcr-scatter-wrap">
+      <svg className="fcr-scatter-svg" viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Scatter plot of PEF against average bird weight">
         {[0, 1, 2, 3, 4].map((tick) => {
           const y = top + plotHeight * tick / 4;
           const x = left + plotWidth * tick / 4;
@@ -185,14 +185,14 @@ function PefWeightScatter({ data, standard }: { data: PefDatum[]; standard: numb
           const status = standard === null ? undefined : passed ? "Pass" : "Fail";
           const extra = [{ label: "Age", value: `${item.age} days` }, { label: "Livability", value: `${numberLabel(item.livability, 2)}%` }, { label: "FCR", value: numberLabel(item.fcr, 3) }];
           return <circle key={`${item.batch.batchNumber}-${index}`} cx={xPos(item.averageWeight)} cy={yPos(item.value)} r="5.5" tabIndex={0} fill={standard === null ? "#2876bb" : passed ? "#20bd69" : "#f0444b"} className="mortality-scatter-point"
-            onMouseEnter={(event) => tooltip.show(event, item.batch, "Calculated EPEF", numberLabel(item.value, 2), status, { leftLabel: "AVERAGE WEIGHT", leftValue: `${numberLabel(item.averageWeight, 2)} kg`, rightLabel: "EPEF", rightValue: numberLabel(item.value, 2) }, extra)} onMouseMove={tooltip.move} onMouseLeave={tooltip.hide}
-            onFocus={(event) => tooltip.show(event, item.batch, "Calculated EPEF", numberLabel(item.value, 2), status, { leftLabel: "AVERAGE WEIGHT", leftValue: `${numberLabel(item.averageWeight, 2)} kg`, rightLabel: "EPEF", rightValue: numberLabel(item.value, 2) }, extra)} onBlur={tooltip.hide} />;
+            onMouseEnter={(event) => tooltip.show(event, item.batch, "Calculated PEF", numberLabel(item.value, 2), status, { leftLabel: "AVERAGE WEIGHT", leftValue: `${numberLabel(item.averageWeight, 2)} kg`, rightLabel: "PEF", rightValue: numberLabel(item.value, 2) }, extra)} onMouseMove={tooltip.move} onMouseLeave={tooltip.hide}
+            onFocus={(event) => tooltip.show(event, item.batch, "Calculated PEF", numberLabel(item.value, 2), status, { leftLabel: "AVERAGE WEIGHT", leftValue: `${numberLabel(item.averageWeight, 2)} kg`, rightLabel: "PEF", rightValue: numberLabel(item.value, 2) }, extra)} onBlur={tooltip.hide} />;
         })}
         <text x={left + plotWidth / 2} y={height - 3} textAnchor="middle" className="fcr-chart-axis-label">Average Bird Weight (kg)</text>
-        <text transform={`translate(16 ${top + plotHeight / 2}) rotate(-90)`} textAnchor="middle" className="fcr-chart-axis-label">EPEF</text>
+        <text transform={`translate(16 ${top + plotHeight / 2}) rotate(-90)`} textAnchor="middle" className="fcr-chart-axis-label">PEF</text>
       </svg>
     </div>}
-    {standard !== null && <div className="fcr-chart-legend"><span><i className="fcr-legend-dot fcr-legend-pass" />EPEF ≥ Standard</span><span><i className="fcr-legend-dot fcr-legend-fail" />EPEF &lt; Standard</span><span><i className="fcr-legend-line" />Standard line</span></div>}
+    {standard !== null && <div className="fcr-chart-legend"><span><i className="fcr-legend-dot fcr-legend-pass" />PEF ≥ Standard</span><span><i className="fcr-legend-dot fcr-legend-fail" />PEF &lt; Standard</span><span><i className="fcr-legend-line" />Standard line</span></div>}
     <BatchChartTooltip tooltip={tooltip.tooltip} />
   </section>;
 }
@@ -229,7 +229,7 @@ export default function PefBreakdownClient({ month }: { month: string }) {
       setBreakdownMetricsByBatch(metricsByBatch);
       setStandard(standards?.pefPassRate?.standard ?? null);
     }).catch((reason: unknown) => {
-      if (active) setError(reason instanceof Error ? reason.message : "Could not load EPEF breakdown data.");
+      if (active) setError(reason instanceof Error ? reason.message : "Could not load PEF Breakdown data.");
     }).finally(() => { if (active) setIsLoading(false); });
     return () => { active = false; };
   }, [month]);
@@ -245,14 +245,15 @@ export default function PefBreakdownClient({ month }: { month: string }) {
     const inputChicks = numberValue(batch.inputChicks);
     const batchBreakdownMetrics = breakdownMetricsByBatch[batchKey(batch.batchNumber)];
     const catchingBirds = numberValue(batch.catchingBirds) ?? batchBreakdownMetrics?.catchingBirds ?? null;
-    const averageWeight = numberValue(batch.averageWeight);
     const fcr = numberValue(batch.fcr);
     const netWeight = numberValue(batch.netWeight);
     const age = batchBreakdownMetrics?.averageAge ?? null;
-    const ageNob = batchBreakdownMetrics?.ageNob ?? null;
     if (inputChicks === null || inputChicks <= 0 || catchingBirds === null || catchingBirds <= 0
-      || averageWeight === null || averageWeight <= 0 || fcr === null || fcr <= 0
-      || netWeight === null || netWeight <= 0 || age === null || ageNob === null || ageNob <= 0) return [];
+      || fcr === null || fcr <= 0 || netWeight === null || netWeight <= 0 || age === null || age <= 0) return [];
+    // Average live weight = net weight / catching birds. The batch age is weighted by the same catching birds,
+    // so livability, weight and age all use one bird count (the batch's Catching Birds).
+    const averageWeight = netWeight / catchingBirds;
+    const ageNob = catchingBirds;
     const livability = catchingBirds / inputChicks * 100;
     const value = livability * averageWeight * 100 / (age * fcr);
     return Number.isFinite(value) ? [{ batch, value, age, ageNob, livability, inputChicks, catchingBirds, averageWeight, fcr, netWeight }] : [];
@@ -264,7 +265,7 @@ export default function PefBreakdownClient({ month }: { month: string }) {
     const totals = pefData.reduce((sum, item) => ({
       inputChicks: sum.inputChicks + item.inputChicks,
       catchingBirds: sum.catchingBirds + item.catchingBirds,
-      weightTimesBirds: sum.weightTimesBirds + item.averageWeight * item.catchingBirds,
+      weightTimesBirds: sum.weightTimesBirds + item.netWeight,
       netWeight: sum.netWeight + item.netWeight,
       fcrTimesWeight: sum.fcrTimesWeight + item.fcr * item.netWeight,
       ageTimesNob: sum.ageTimesNob + item.age * item.ageNob,
@@ -299,27 +300,27 @@ export default function PefBreakdownClient({ month }: { month: string }) {
   return <div className="app-shell">
     <AppSidebar />
     <main className="main-area">
-      <header className="topbar"><div className="breadcrumb"><Link href="/kpi">Workspace</Link><span className="crumb-separator">/</span><Link href="/kpi">KPI</Link><span className="crumb-separator">/</span><strong>EPEF Breakdown</strong></div><div className="topbar-actions"><ThemeSwitcher /><div className="user-chip"><div className="user-avatar">U</div><span>Extension Department</span></div><LogoutButton /></div></header>
+      <header className="topbar"><div className="breadcrumb"><Link href="/kpi">Workspace</Link><span className="crumb-separator">/</span><Link href="/kpi">KPI</Link><span className="crumb-separator">/</span><strong>PEF Breakdown</strong></div><div className="topbar-actions"><ThemeSwitcher /><div className="user-chip"><div className="user-avatar">U</div><span>Extension Department</span></div><LogoutButton /></div></header>
       <div className="page-content fcr-breakdown-page pef-breakdown-page">
-        <div className="page-heading-row fcr-breakdown-heading"><div><div className="eyebrow">KPI / BREAKDOWN</div><div className="fcr-title-line"><h1>EPEF Breakdown</h1><span className={`fcr-achievement-badge${achieved === null ? " fcr-achievement-pending" : achieved ? " fcr-achievement-achieved" : " fcr-achievement-not-achieved"}`}>{achievementLabel}</span></div><p className="page-subtitle">Formula-calculated European Production Efficiency (EPEF) for {monthLabel(month)}. Month is determined by Catching Date.</p></div><div className="breakdown-heading-actions"><MonthSwitcher month={month} months={availableMonths} /><Link className="secondary-button fcr-back-button" href="/kpi"><ArrowLeft className="icon" aria-hidden /> Back to KPI</Link></div></div>
+        <div className="page-heading-row fcr-breakdown-heading"><div><div className="eyebrow">KPI / BREAKDOWN</div><div className="fcr-title-line"><h1>PEF Breakdown</h1><span className={`fcr-achievement-badge${achieved === null ? " fcr-achievement-pending" : achieved ? " fcr-achievement-achieved" : " fcr-achievement-not-achieved"}`}>{achievementLabel}</span></div><p className="page-subtitle">Formula-calculated European Production Efficiency (PEF) for {monthLabel(month)}. Month is determined by Catching Date.</p></div><div className="breakdown-heading-actions"><MonthSwitcher month={month} months={availableMonths} /><Link className="secondary-button fcr-back-button" href="/kpi"><ArrowLeft className="icon" aria-hidden /> Back to KPI</Link></div></div>
         {error && <div className="kpi-error" role="alert"><AlertCircle className="icon" aria-hidden />{error}</div>}
-        {isLoading ? <BreakdownLoader label="EPEF breakdown" /> : <>
-          <section className="fcr-formula-grid" aria-label="EPEF formulas and monthly result">
+        {isLoading ? <BreakdownLoader label="PEF Breakdown" /> : <>
+          <section className="fcr-formula-grid" aria-label="PEF formulas and monthly result">
             <article className="fcr-info-panel fcr-formula-panel">
-              <div className="fcr-panel-kicker"><Scale className="icon" aria-hidden /> EPEF FORMULAS</div>
+              <div className="fcr-panel-kicker"><Scale className="icon" aria-hidden /> PEF FORMULAS</div>
               <div className="fcr-formula-stack">
-                <div className="fcr-formula fcr-formula-raw"><span>EPEF</span><span className="fcr-equals">=</span><span className="fcr-fraction"><span>Livability (%) × Average Live Weight (kg) × 100</span><i /><span>Age (days) × FCR</span></span></div>
+                <div className="fcr-formula fcr-formula-raw"><span>PEF</span><span className="fcr-equals">=</span><span className="fcr-fraction"><span>Livability (%) × Average Live Weight (kg) × 100</span><i /><span>Age (days) × FCR</span></span></div>
                 <div className="fcr-formula fcr-formula-weighted"><span>Livability</span><span className="fcr-equals">=</span><span className="fcr-fraction"><span>Catching Birds</span><i /><span>Input Chicks</span></span><span className="mortality-percent">× 100</span></div>
               </div>
-              <p className="fcr-source-note"><Database className="icon" aria-hidden /><span>Batch Age is the NOB-weighted average from <strong>CatchingBreakdown</strong> (Age × Total NOB ÷ Total NOB). Other formula inputs are from <strong>BuyBackBatches</strong>.</span></p>
+              <p className="fcr-source-note"><Database className="icon" aria-hidden /><span>Batch Age is the NOB-weighted average from <strong>CatchingBreakdown</strong> (Age × Total NOB ÷ Total NOB). The month age is weighted by each batch&apos;s Catching Birds. Other formula inputs are from <strong>BuyBackBatches</strong>.</span></p>
             </article>
             <article className={`fcr-info-panel fcr-weighted-result-panel${achieved === null ? " fcr-weighted-result-pending" : achieved ? " fcr-weighted-result-achieved" : " fcr-weighted-result-not-achieved"}`}>
               <div className="fcr-result-panel-heading">
-                <div className="fcr-panel-kicker"><Activity className="icon" aria-hidden /> MONTHLY EPEF</div>
+                <div className="fcr-panel-kicker"><Activity className="icon" aria-hidden /> MONTHLY PEF</div>
                 <span className="fcr-result-month">{monthLabel(month)}</span>
               </div>
               <div className="pef-month-calc-layout">
-                <div className="pef-month-components" aria-label="Monthly EPEF input substitutions">
+                <div className="pef-month-components" aria-label="Monthly PEF input substitutions">
                   <article className="pef-month-component-card">
                     <span className="pef-month-component-label">LIVABILITY</span>
                     <strong className="pef-month-component-result">{monthlyPefCalculation.livability === null ? "—" : `${numberLabel(monthlyPefCalculation.livability, 2)}%`}</strong>
@@ -329,43 +330,43 @@ export default function PefBreakdownClient({ month }: { month: string }) {
                   <article className="pef-month-component-card">
                     <span className="pef-month-component-label">AVERAGE LIVE WEIGHT</span>
                     <strong className="pef-month-component-result">{monthlyPefCalculation.averageWeight === null ? "—" : `${numberLabel(monthlyPefCalculation.averageWeight, 2)} kg`}</strong>
-                    <small className="pef-month-component-formula">Σ (average weight × catching birds) ÷ total catching birds</small>
-                    <div className="pef-month-component-values"><b>{numberLabel(monthlyPefCalculation.weightTimesBirds, 2)}</b><i>÷</i><b>{numberLabel(monthlyPefCalculation.totalCatchingBirds, 0)}</b></div>
+                    <small className="pef-month-component-formula">Total net weight ÷ total catching birds</small>
+                    <div className="pef-month-component-values"><b>{numberLabel(monthlyPefCalculation.weightTimesBirds, 2)} kg</b><i>÷</i><b>{numberLabel(monthlyPefCalculation.totalCatchingBirds, 0)}</b></div>
                   </article>
                   <article className="pef-month-component-card">
                     <span className="pef-month-component-label">WEIGHTED AVERAGE AGE</span>
                     <strong className="pef-month-component-result">{monthlyPefCalculation.averageAge === null ? "—" : `${numberLabel(monthlyPefCalculation.averageAge, 2)} days`}</strong>
-                    <small className="pef-month-component-formula">Σ (age × Total NOB) ÷ total NOB</small>
+                    <small className="pef-month-component-formula">Σ (batch age × catching birds) ÷ total catching birds</small>
                     <div className="pef-month-component-values"><b>{numberLabel(monthlyPefCalculation.ageTimesNob, 2)}</b><i>÷</i><b>{numberLabel(monthlyPefCalculation.totalAgeNob, 0)}</b></div>
                   </article>
                   <article className="pef-month-component-card">
                     <span className="pef-month-component-label">WEIGHTED ERP FCR</span>
                     <strong className="pef-month-component-result">{monthlyPefCalculation.fcr === null ? "—" : numberLabel(monthlyPefCalculation.fcr, 3)}</strong>
-                    <small className="pef-month-component-formula">Σ (ERP FCR × net weight) ÷ total net weight</small>
+                    <small className="pef-month-component-formula">Σ (FCR× net weight) ÷ total net weight</small>
                     <div className="pef-month-component-values"><b>{numberLabel(monthlyPefCalculation.fcrTimesWeight, 2)}</b><i>÷</i><b>{numberLabel(monthlyPefCalculation.totalNetWeight, 2)} kg</b></div>
                   </article>
                 </div>
                 <aside className="pef-month-answer-card">
-                  <span className="pef-month-answer-kicker">MONTHLY EPEF FORMULA</span>
+                  <span className="pef-month-answer-kicker">MONTHLY PEF FORMULA</span>
                   <div className="pef-month-answer-expression">
                     <span><small>Livability</small><strong>{monthlyPefCalculation.livability === null ? "—" : `${numberLabel(monthlyPefCalculation.livability, 2)}%`}</strong></span>
                     <i>×</i><span><small>Average weight</small><strong>{monthlyPefCalculation.averageWeight === null ? "—" : `${numberLabel(monthlyPefCalculation.averageWeight, 2)} kg`}</strong></span>
                     <i>× 100 ÷</i><span><small>Age × FCR</small><strong>{monthlyPefCalculation.averageAge === null || monthlyPefCalculation.fcr === null ? "—" : `${numberLabel(monthlyPefCalculation.averageAge, 2)} × ${numberLabel(monthlyPefCalculation.fcr, 3)}`}</strong></span>
                   </div>
-                  <div className="pef-month-answer-result"><span>MONTHLY EPEF</span><strong>{numberLabel(monthlyPefCalculation.pef, 2)}</strong><small>Calculated from {pefData.length} batches with complete inputs</small></div>
+                  <div className="pef-month-answer-result"><span>MONTHLY PEF</span><strong>{numberLabel(monthlyPefCalculation.pef, 2)}</strong><small>Calculated from {pefData.length} batches with complete inputs</small></div>
                 </aside>
               </div>
-              <div className="fcr-result-meta"><div className="fcr-weighted-standard"><span>EPEF STANDARD</span><strong>{standard === null ? "Not set" : `≥ ${numberLabel(standard, 3)}`}</strong></div><p className="fcr-assumption-note"><Info className="icon" aria-hidden /> Monthly EPEF is recalculated from this month’s combined inputs. Batch EPEF values are not averaged.</p></div>
+              <div className="fcr-result-meta"><div className="fcr-weighted-standard"><span>PEF STANDARD</span><strong>{standard === null ? "Not set" : `≥ ${numberLabel(standard, 3)}`}</strong></div><p className="fcr-assumption-note"><Info className="icon" aria-hidden /> Monthly PEF is recalculated from this month’s combined inputs. Batch PEF values are not averaged.</p></div>
             </article>
           </section>
-          <section className="fcr-summary-grid" aria-label="EPEF month summary">
+          <section className="fcr-summary-grid" aria-label="PEF month summary">
             <article><span><CalendarDays className="icon" aria-hidden /> CATCHING MONTH</span><strong>{monthLabel(month)}</strong></article>
             <article><span><BarChart3 className="icon" aria-hidden /> BATCHES INCLUDED</span><strong>{pefData.length} / {monthBatches.length}</strong></article>
             <article><span><Wheat className="icon" aria-hidden /> TOTAL INPUT CHICKS</span><strong>{numberLabel(monthlyPefCalculation.totalInputChicks, 0)}</strong></article>
             <article><span><Activity className="icon" aria-hidden /> TOTAL CATCHING BIRDS</span><strong>{numberLabel(monthlyPefCalculation.totalCatchingBirds, 0)}</strong></article>
           </section>
-          {standard === null && <div className="fcr-standard-warning" role="status">EPEF Standard is not set. EPEF values are shown in blue without pass/fail coloring.</div>}
-          <section className="fcr-chart-grid pef-chart-grid" aria-label="EPEF charts">
+          {standard === null && <div className="fcr-standard-warning" role="status">PEF Standard is not set. PEF values are shown in blue without pass/fail coloring.</div>}
+          <section className="fcr-chart-grid pef-chart-grid" aria-label="PEF charts">
             <BatchPefChart data={pefData} standard={standard} />
             <PassedFailedChart passed={passed} failed={failed} total={pefData.length} standardIsSet={standard !== null} />
             <PefWeightScatter data={pefData} standard={standard} />

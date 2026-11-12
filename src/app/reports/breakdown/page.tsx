@@ -58,7 +58,7 @@ export default function CatchingBreakdownReportPage() {
 
   useEffect(() => {
     let active = true;
-    fetch("/api/reports/catching-breakdown", { cache: "no-store" })
+    fetch("/api/reports/verified-breakdown", { cache: "no-store" })
       .then(async (response) => {
         const result = await response.json();
         if (!response.ok) throw new Error(result.error ?? "Could not load the catching breakdown report.");
@@ -211,7 +211,7 @@ export default function CatchingBreakdownReportPage() {
 
           <div className="database-note report-database-note">
             <div className="database-icon"><BarChart3 className="icon" aria-hidden /></div>
-            <div><strong>Input and breakdown details</strong><p>Input details come from BuyBackBatches. Each matching CatchingBreakdown row is displayed individually by Batch No.</p></div>
+            <div><strong>Input and breakdown details</strong><p>Input details come from BuyBackBatches. Catching rows come from the VerifiedCatching tab (data checked on the Verify Catching Data page) and are shown individually by Batch No.</p></div>
           </div>
           <CopyrightFooter />
         </div>

@@ -4,12 +4,12 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { BarChart3, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, ClipboardPlus, Gauge, HelpCircle, PackageCheck, Scale } from "lucide-react";
+import { BarChart3, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, ClipboardPlus, Gauge, HelpCircle, PackageCheck, Scale, ShieldCheck } from "lucide-react";
 
 export default function AppSidebar() {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
-  const isDataEntryPath = pathname === "/entry" || pathname === "/catching";
+  const isDataEntryPath = pathname === "/entry" || pathname === "/catching" || pathname === "/verify-catching";
   const isReportsPath = pathname === "/reports" || pathname.startsWith("/reports/");
   const [openGroups, setOpenGroups] = useState({ dataEntry: isDataEntryPath, reports: isReportsPath });
 
@@ -39,6 +39,9 @@ export default function AppSidebar() {
             </Link>
             <Link className={`nav-item nav-subitem${pathname === "/catching" ? " active" : ""}`} href="/catching" aria-current={pathname === "/catching" ? "page" : undefined} title={collapsed ? "Batch Finalizing Data" : undefined}>
               <span className="nav-icon"><PackageCheck className="icon" aria-hidden /></span><span className="nav-copy">Batch Finalizing Data</span>{pathname === "/catching" && <span className="nav-indicator" />}
+            </Link>
+            <Link className={`nav-item nav-subitem${pathname === "/verify-catching" ? " active" : ""}`} href="/verify-catching" aria-current={pathname === "/verify-catching" ? "page" : undefined} title={collapsed ? "Verify Catching Data" : undefined}>
+              <span className="nav-icon"><ShieldCheck className="icon" aria-hidden /></span><span className="nav-copy">Verify Catching Data</span>{pathname === "/verify-catching" && <span className="nav-indicator" />}
             </Link>
           </div>
         </section>

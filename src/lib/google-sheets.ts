@@ -20,6 +20,20 @@ export type CatchingBreakdownRow = {
   age?: number | null;
   ageTotalNob?: number | null;
 };
+export type CatchingVerifyRow = {
+  /** Unique per sheet row: date|batch|bill|copy (identical rows get different copy numbers). */
+  key: string;
+  date: string;
+  inputDate: string;
+  farmerName: string;
+  batchNumber: string;
+  customerName: string;
+  billNo: string;
+  totalNob: number;
+  totalWeight: number;
+  totalPrice: number;
+  totalAmount: number;
+};
 export type KpiSummaryRow = {
   month: string;
   fcr: number | null;
@@ -33,9 +47,13 @@ export type KpiStandardValue = { standard: number | null; active?: boolean };
 export type KpiStandards = Record<KpiStandardKey, KpiStandardValue>;
 export type KpiBatchPassSummary = { passed: number; failed: number; total: number };
 export type KpiBatchPassSummaries = Record<KpiStandardKey, KpiBatchPassSummary>;
-type SheetsAction = "list" | "create" | "update" | "breakdownList" | "kpiSummaryList" | "kpiStandardsGet" | "kpiStandardSave" | "kpiStatusSave" | "kpiBatchPassSummaryList" | "kpiDashboard";
+type SheetsAction = "list" | "create" | "update" | "breakdownList" | "kpiSummaryList" | "kpiStandardsGet" | "kpiStandardSave" | "kpiStatusSave" | "kpiBatchPassSummaryList" | "kpiDashboard" | "catchingVerifyList" | "catchingVerifySave" | "verifiedList";
 type SheetsResponseWithBreakdown = SheetsResponse & {
   breakdownRows?: CatchingBreakdownRow[];
+  verifyRows?: CatchingVerifyRow[];
+  verifiedKeys?: string[];
+  saved?: number;
+  skipped?: number;
   kpiSummaryRows?: KpiSummaryRow[];
   kpiStandards?: KpiStandards;
   kpiBatchPassSummaries?: KpiBatchPassSummaries;
@@ -191,7 +209,7 @@ async function requestSheetsOnce(action: SheetsAction, batch: object | undefined
 }
 
 async function requestSheets(action: SheetsAction, batch?: object, details?: object): Promise<SheetsResponseWithBreakdown> {
-  const isRead = action !== "create" && action !== "update" && action !== "kpiStandardSave" && action !== "kpiStatusSave";
+  const isRead = action !== "create" && action !== "update" && action !== "kpiStandardSave" && action !== "kpiStatusSave" && action !== "catchingVerifySave";
   // Never retry writes: a retried create/update could be applied twice.
   const attempts = isRead ? READ_ATTEMPTS : 1;
   const timeoutMs = isRead ? READ_TIMEOUT_MS : WRITE_TIMEOUT_MS;
@@ -304,4 +322,26 @@ export async function updateSheetBatch(batch: Pick<BatchRecord, "id" | "catching
   const result = await requestSheets("update", batch);
   invalidateReadCache();
   return result.batch ?? null;
+}
+
+export async function listSheetCatchingVerify(): Promise<{ rows: CatchingVerifyRow[]; verifiedKeys: string[] }> {
+  // Not cached: verification status must always be current.
+  const result = await requestSheets("catchingVerifyList");
+  return { rows: result.verifyRows ?? [], verifiedKeys: result.verifiedKeys ?? [] };
+}
+
+export type CatchingVerifyEdit = Partial<Pick<CatchingVerifyRow, "date" | "billNo" | "customerName" | "totalNob" | "totalWeight" | "totalPrice" | "totalAmount">>;
+
+export async function saveSheetCatchingVerified(keys: string[], edits: Record<string, CatchingVerifyEdit> = {}): Promise<{ saved: number; skipped: number; verifiedKeys: string[] }> {
+  const result = await requestSheets("catchingVerifySave", undefined, { keys, edits });
+  invalidateReadCache();
+  return { saved: result.saved ?? 0, skipped: result.skipped ?? 0, verifiedKeys: result.verifiedKeys ?? [] };
+}
+
+/** Rows saved to the VerifiedCatching tab (checked, and corrected where needed). */
+export async function listSheetVerifiedCatching(): Promise<CatchingVerifyRow[]> {
+  return cachedRead("verified-catching", async () => {
+    const result = await requestSheets("verifiedList");
+    return result.verifyRows ?? [];
+  });
 }

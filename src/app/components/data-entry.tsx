@@ -1,6 +1,6 @@
 "use client";
 
-import { ChangeEvent, FormEvent, useState } from "react";
+import { ChangeEvent, FormEvent, KeyboardEvent, useEffect, useMemo, useState } from "react";
 import { ArrowRight, ClipboardPlus, Database, Info } from "lucide-react";
 import AppSidebar from "./app-sidebar";
 import { ThemeSwitcher } from "./theme-provider";
@@ -27,6 +27,49 @@ export default function DataEntry() {
   const [form, setForm] = useState<BatchForm>(emptyForm);
   const [message, setMessage] = useState("");
   const [isSaving, setIsSaving] = useState(false);
+  const [knownFarmers, setKnownFarmers] = useState<string[]>([]);
+  const [suggestOpen, setSuggestOpen] = useState(false);
+  const [activeSuggestion, setActiveSuggestion] = useState(-1);
+
+  // Farmer names already in the database, offered as suggestions while typing.
+  useEffect(() => {
+    let active = true;
+    fetch("/api/batches", { cache: "no-store" })
+      .then(async (response) => {
+        const result = await response.json();
+        if (!response.ok || !active || !Array.isArray(result.batches)) return;
+        const names = new Set<string>();
+        for (const batch of result.batches as { farmerName?: string }[]) {
+          const name = String(batch.farmerName ?? "").trim().toLocaleUpperCase("en-US");
+          if (name) names.add(name);
+        }
+        setKnownFarmers([...names].sort((a, b) => a.localeCompare(b, "en-US")));
+      })
+      .catch(() => { /* Suggestions are optional; typing a new name still works. */ });
+    return () => { active = false; };
+  }, []);
+
+  const suggestions = useMemo(() => {
+    const query = form.farmerName.trim();
+    if (!query) return [];
+    const starts = knownFarmers.filter((name) => name.startsWith(query));
+    const contains = knownFarmers.filter((name) => !name.startsWith(query) && name.includes(query));
+    return [...starts, ...contains].filter((name) => name !== query).slice(0, 8);
+  }, [knownFarmers, form.farmerName]);
+
+  function chooseSuggestion(name: string) {
+    setForm((current) => ({ ...current, farmerName: name }));
+    setSuggestOpen(false);
+    setActiveSuggestion(-1);
+  }
+
+  function handleFarmerKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (!suggestOpen || suggestions.length === 0) return;
+    if (event.key === "ArrowDown") { event.preventDefault(); setActiveSuggestion((index) => (index + 1) % suggestions.length); }
+    else if (event.key === "ArrowUp") { event.preventDefault(); setActiveSuggestion((index) => (index <= 0 ? suggestions.length - 1 : index - 1)); }
+    else if (event.key === "Enter" && activeSuggestion >= 0) { event.preventDefault(); chooseSuggestion(suggestions[activeSuggestion]); }
+    else if (event.key === "Escape") setSuggestOpen(false);
+  }
 
   function handleTextChange(field: "farmerName" | "batchNumber" | "brand") {
     return (event: ChangeEvent<HTMLInputElement>) => {
@@ -104,8 +147,13 @@ export default function DataEntry() {
 
                 <label className="field-group" htmlFor="farmer-name">
                   <span className="field-label">Farmer Name <span className="required-mark">*</span></span>
-                  <input id="farmer-name" name="farmerName" type="text" placeholder="Enter farmer name" value={form.farmerName} onChange={handleTextChange("farmerName")} autoComplete="off" required />
-                  <span className="field-hint">Text is converted to uppercase.</span>
+                  <span className="suggest-wrap">
+                    <input id="farmer-name" name="farmerName" type="text" placeholder="Enter farmer name" value={form.farmerName} onChange={(event) => { handleTextChange("farmerName")(event); setSuggestOpen(true); setActiveSuggestion(-1); }} onKeyDown={handleFarmerKeyDown} onBlur={() => setSuggestOpen(false)} autoComplete="off" role="combobox" aria-expanded={suggestOpen && suggestions.length > 0} aria-controls="farmer-suggestions" aria-autocomplete="list" required />
+                    {suggestOpen && suggestions.length > 0 && <ul className="suggest-list" id="farmer-suggestions" role="listbox">
+                      {suggestions.map((name, index) => <li key={name} role="option" aria-selected={index === activeSuggestion} className={index === activeSuggestion ? "active" : undefined} onMouseDown={(event) => { event.preventDefault(); chooseSuggestion(name); }}>{name}</li>)}
+                    </ul>}
+                  </span>
+                  <span className="field-hint">Text is converted to uppercase. Existing farmers are suggested as you type.</span>
                 </label>
 
                 <label className="field-group" htmlFor="batch-number">

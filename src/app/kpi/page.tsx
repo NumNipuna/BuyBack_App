@@ -118,7 +118,7 @@ export default function KpiPage() {
     return () => { active = false; };
   }, [batchPassRefresh]);
 
-  // Monthly results (weighted FCR, weighted average weight, monthly mortality, monthly EPEF) come from the batch records.
+  // Monthly results (weighted FCR, weighted average weight, monthly mortality, monthly PEF) come from the batch records.
   useEffect(() => {
     let active = true;
     fetch("/api/reports/catching-breakdown", { cache: "no-store" })

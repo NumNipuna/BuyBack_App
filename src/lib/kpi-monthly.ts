@@ -43,9 +43,9 @@ export function computeMonthlyKpiResults(reports: CatchingReport[], month: strin
     const netWeight = num(batch.netWeight);
     if (fcr !== null && netWeight !== null && netWeight > 0) { fcrNum += fcr * netWeight; fcrDen += netWeight; }
 
-    const averageWeight = num(batch.averageWeight);
     const catchingBirdsRaw = num(batch.catchingBirds);
-    if (averageWeight !== null && catchingBirdsRaw !== null && catchingBirdsRaw > 0) { awNum += averageWeight * catchingBirdsRaw; awDen += catchingBirdsRaw; }
+    // Average Weight = total net weight of the month / total catching birds of the month.
+    if (netWeight !== null && netWeight > 0 && catchingBirdsRaw !== null && catchingBirdsRaw > 0) { awNum += netWeight; awDen += catchingBirdsRaw; }
 
     const input = num(batch.inputChicks);
     const dead = num(batch.mortalityBird);
@@ -53,11 +53,12 @@ export function computeMonthlyKpiResults(reports: CatchingReport[], month: strin
 
     const age = breakdownAge(breakdownRows ?? []);
     const birds = catchingBirdsRaw ?? age?.catchingBirds ?? null;
-    if (input !== null && input > 0 && birds !== null && birds > 0 && averageWeight !== null && averageWeight > 0
+    if (input !== null && input > 0 && birds !== null && birds > 0
       && fcr !== null && fcr > 0 && netWeight !== null && netWeight > 0 && age !== null && age.ageNob > 0 && age.averageAge > 0) {
-      pef.input += input; pef.birds += birds; pef.weightBirds += averageWeight * birds;
+      // Weight = net weight / catching birds; age is weighted by the batch's catching birds (same count as livability).
+      pef.input += input; pef.birds += birds; pef.weightBirds += netWeight;
       pef.netWeight += netWeight; pef.fcrWeight += fcr * netWeight;
-      pef.ageNob += age.ageNob; pef.ageTimesNob += age.averageAge * age.ageNob;
+      pef.ageNob += birds; pef.ageTimesNob += age.averageAge * birds;
     }
   }
 

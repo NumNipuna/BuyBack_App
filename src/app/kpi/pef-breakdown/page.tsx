@@ -18,7 +18,7 @@ function PefBreakdownFallback() {
       <AppSidebar />
       <main className="main-area">
         <div className="page-content fcr-breakdown-page">
-          <BreakdownLoader label="EPEF breakdown" />
+          <BreakdownLoader label="PEF Breakdown" />
         </div>
       </main>
     </div>
