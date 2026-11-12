@@ -1,5 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/session";
+import { canEnterData } from "@/lib/permissions";
+
+const dataEntryPages = ["/entry", "/catching", "/verify-catching"];
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
@@ -15,6 +18,15 @@ export function proxy(request: NextRequest) {
       return NextResponse.json({ error: "Please sign in to continue." }, { status: 401 });
     }
     return NextResponse.redirect(new URL("/login", request.url));
+  }
+
+  // Report-only users: no data entry pages, and no saving through the API.
+  if (!canEnterData(username)) {
+    const isDataEntryPage = dataEntryPages.some((page) => pathname === page || pathname.startsWith(`${page}/`));
+    const isWriteRequest = (pathname === "/api/batches" || pathname.startsWith("/api/batches/")) && request.method !== "GET";
+    const isVerifyApi = pathname === "/api/catching-verify";
+    if (isDataEntryPage) return NextResponse.redirect(new URL("/kpi", request.url));
+    if (isWriteRequest || isVerifyApi) return NextResponse.json({ error: "Your account can view reports and KPI only." }, { status: 403 });
   }
 
   return NextResponse.next();
