@@ -2,12 +2,10 @@
 
 import { FormEvent, useState } from "react";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import { Eye, EyeOff, LoaderCircle } from "lucide-react";
 import "../landing.css";
 
 export default function LoginPage() {
-  const router = useRouter();
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -35,8 +33,8 @@ export default function LoginPage() {
       await new Promise((resolve) => setTimeout(resolve, 1500));
       setPhase("leaving");
       await new Promise((resolve) => setTimeout(resolve, 450));
-      router.replace("/kpi");
-      router.refresh();
+      // A full page load, so the menu is rebuilt for the signed-in user.
+      window.location.replace("/kpi");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Could not sign in. Try again.");
       setShake(true);

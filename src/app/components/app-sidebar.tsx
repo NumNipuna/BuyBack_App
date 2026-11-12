@@ -4,10 +4,12 @@ import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { useAccess } from "./access-provider";
 import { BarChart3, ChevronDown, ChevronLeft, ChevronRight, ClipboardList, ClipboardPlus, Gauge, HelpCircle, PackageCheck, Scale, ShieldCheck } from "lucide-react";
 
 export default function AppSidebar() {
   const pathname = usePathname();
+  const { canEnterData } = useAccess();
   const [collapsed, setCollapsed] = useState(false);
   const isDataEntryPath = pathname === "/entry" || pathname === "/catching" || pathname === "/verify-catching";
   const isReportsPath = pathname === "/reports" || pathname.startsWith("/reports/");
@@ -29,7 +31,7 @@ export default function AppSidebar() {
 
       <div className="nav-label">WORKSPACE</div>
       <nav className="main-nav" aria-label="Main navigation">
-        <section className="nav-group">
+        {canEnterData && <section className="nav-group">
           <button className={`nav-item nav-group-toggle${isDataEntryPath ? " active" : ""}`} type="button" aria-expanded={openGroups.dataEntry} onClick={() => setOpenGroups((current) => ({ ...current, dataEntry: !current.dataEntry }))} title={collapsed ? "Data Entry" : undefined}>
             <span className="nav-icon"><ClipboardPlus className="icon" aria-hidden /></span><span className="nav-copy">Data Entry</span><ChevronDown className={`nav-group-chevron${openGroups.dataEntry ? " expanded" : ""}`} aria-hidden />
           </button>
@@ -44,7 +46,7 @@ export default function AppSidebar() {
               <span className="nav-icon"><ShieldCheck className="icon" aria-hidden /></span><span className="nav-copy">Verify Catching Data</span>{pathname === "/verify-catching" && <span className="nav-indicator" />}
             </Link>
           </div>
-        </section>
+        </section>}
         <section className="nav-group">
           <button className={`nav-item nav-group-toggle${isReportsPath ? " active" : ""}`} type="button" aria-expanded={openGroups.reports} onClick={() => setOpenGroups((current) => ({ ...current, reports: !current.reports }))} title={collapsed ? "Reports" : undefined}>
             <span className="nav-icon"><BarChart3 className="icon" aria-hidden /></span><span className="nav-copy">Reports</span><ChevronDown className={`nav-group-chevron${openGroups.reports ? " expanded" : ""}`} aria-hidden />
