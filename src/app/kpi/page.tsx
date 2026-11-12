@@ -236,7 +236,7 @@ export default function KpiPage() {
                   // Achievement of the KPI against its own Standard, capped at 100% for the ring.
                   const achievement = result === null || standard === null || standard <= 0 ? null
                     : rule.direction === "lower" ? (result <= 0 ? 200 : Math.min(200, standard / result * 100)) : Math.min(200, result / standard * 100);
-                  const standardText = standard === null ? "Not set" : `${rule.direction === "lower" ? "≤" : "≥"} ${standard.toLocaleString("en", { maximumFractionDigits: rule.digits })}${rule.unit}`;
+                  const standardText = standard === null ? "Not set" : `${rule.direction === "lower" ? "≤" : "≥"} ${standard.toLocaleString("en", { minimumFractionDigits: key === "mortalityRate" ? rule.digits : 0, maximumFractionDigits: rule.digits })}${rule.unit}`;
                   const resultText = (n: number) => `${n.toFixed(rule.digits)}${rule.unit}`;
                   const isActive = standards[key].active !== false;
                   const openMetricBreakdown = key === "fcr" || key === "averageWeight" || key === "mortalityRate" || key === "pefPassRate";
