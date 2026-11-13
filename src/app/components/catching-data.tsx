@@ -126,7 +126,14 @@ export default function CatchingData() {
   const catchingCountTooHigh = Boolean(selectedInputChicks !== null && catchingBirds !== null && catchingBirds > selectedInputChicks);
 
   function chooseBatch(batch: BatchRecord) {
-    setSelectedId(batchIdentity(batch));
+    const id = batchIdentity(batch);
+    if (selectedId === id) {
+      setSelectedId("");
+      setForm(emptyForm);
+      setMessage("");
+      return;
+    }
+    setSelectedId(id);
     setForm(formFromBatch(batch));
     setMessage("");
   }
@@ -139,6 +146,12 @@ export default function CatchingData() {
           field === "netWeight" ? value : current.netWeight,
           field === "catchingBirds" ? value : current.catchingBirds,
         );
+      }
+      if (field === "catchingBirds") {
+        const count = value === "" ? null : Number(value);
+        next.mortalityBird = selectedInputChicks !== null && count !== null && Number.isFinite(count) && count >= 0
+          ? String(Math.max(0, selectedInputChicks - count))
+          : "";
       }
       return next;
     });
@@ -242,7 +255,7 @@ export default function CatchingData() {
                           <div className="catching-form-grid">
                             <label className="field-group" htmlFor="catching-date"><span className="field-label">Batch close date <span className="required-mark">*</span></span><input id="catching-date" type="date" value={form.catchingDate} onChange={(event) => updateField("catchingDate", event.target.value)} required /></label>
                             <label className="field-group" htmlFor="catching-birds"><span className="field-label">Number of Catching birds <span className="required-mark">*</span></span><input id="catching-birds" type="number" min="0" max={selectedInputChicks ?? undefined} step="1" placeholder="Enter catching bird count" value={form.catchingBirds} onChange={(event) => updateField("catchingBirds", event.target.value)} required /><span className="field-hint">{selectedInputChicks === null ? "Input chick count is missing from this batch." : `Cannot exceed ${selectedInputChicks.toLocaleString()} input chicks.`}</span></label>
-                            <label className="field-group" htmlFor="mortality-birds"><span className="field-label">Mortality bird <span className="required-mark">*</span></span><input id="mortality-birds" type="number" min="0" step="1" placeholder="Enter mortality bird count" value={form.mortalityBird} onChange={(event) => updateField("mortalityBird", event.target.value)} required /></label>
+                            <label className="field-group" htmlFor="mortality-birds"><span className="field-label">Mortality bird <span className="auto-tag">AUTO</span></span><input id="mortality-birds" type="number" min="0" step="1" value={form.mortalityBird} readOnly aria-readonly="true" /><span className="field-hint">Automatically calculated as input chicks minus catching birds.</span></label>
                             <label className="field-group computed-field" htmlFor="mortality-rate"><span className="field-label">Mortality rate <span className="auto-tag">AUTO</span></span><output id="mortality-rate" className="computed-value">{mortalityRate === null ? "Enter catching and mortality birds" : `${mortalityRate.toFixed(2)}%`}</output><span className="field-hint">Mortality Bird ÷ (Catching Birds + Mortality Bird) × 100</span></label>
                             <label className="field-group" htmlFor="fcr"><span className="field-label">FCR <span className="required-mark">*</span></span><input id="fcr" type="number" min="0" step="0.001" placeholder="Enter FCR" value={form.fcr} onChange={(event) => updateField("fcr", event.target.value)} required /></label>
                             <label className="field-group" htmlFor="net-weight"><span className="field-label">Net weight <span className="required-mark">*</span></span><input id="net-weight" type="number" min="0" step="0.001" placeholder="Enter net weight" value={form.netWeight} onChange={(event) => updateField("netWeight", event.target.value)} required /></label>

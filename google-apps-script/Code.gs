@@ -2,7 +2,7 @@ const SHEET_NAME = 'BuyBackBatches';
 const HEADERS = [
   'id', 'inputDate', 'farmerName', 'batchNumber', 'brand', 'inputChicks',
   'catchingDate', 'catchingBirds', 'mortalityBird', 'fcr', 'netWeight',
-  'averageWeight', 'feedBagsPer1000', 'totalFeedBagQuantity', 'mortalityRate',
+  'averageWeight', 'feedBagsPer1000', 'totalFeedBagQuantity', 'mortalityRate', 'farm',
 ];
 const KPI_STANDARD_HEADERS = ['metricKey', 'standard', 'standardRate', 'updatedAt', 'status'];
 const VERIFIED_SHEET_NAME = 'VerifiedCatching';
@@ -16,7 +16,10 @@ function setup() {
   let sheet = spreadsheet.getSheetByName(SHEET_NAME);
   if (!sheet) sheet = spreadsheet.insertSheet(SHEET_NAME);
   if (sheet.getLastRow() === 0) sheet.appendRow(HEADERS);
-  else ensureMortalityRateHeader(sheet);
+  else {
+    ensureMortalityRateHeader(sheet);
+    ensureFarmHeader(sheet);
+  }
   ensureKpiStandardsSheet(spreadsheet);
 }
 
@@ -83,7 +86,8 @@ function doPost(event) {
     if (body.action === 'catchingVerifyList') {
       const source = spreadsheet.getSheetByName('CatchingBreakdown');
       if (!source) throw new Error('The CatchingBreakdown tab was not found in the database.');
-      return json({ ok: true, verifyRows: readCatchingVerifyRows(source), verifiedKeys: readVerifiedKeys(spreadsheet) });
+      ensureFarmHeader(sheet);
+      return json({ ok: true, verifyRows: readCatchingVerifyRows(source, sheet), verifiedKeys: readVerifiedKeys(spreadsheet) });
     }
 
     if (body.action === 'verifiedList') {
@@ -142,6 +146,7 @@ function doPost(event) {
 
     if (body.action === 'list') {
       ensureMortalityRateHeader(sheet);
+      ensureFarmHeader(sheet);
       const lastRow = sheet.getLastRow();
       const rows = lastRow < 2 ? [] : sheet.getRange(2, 1, lastRow - 1, HEADERS.length).getValues();
       // Drop blank and incomplete spreadsheet rows before serializing the
@@ -157,6 +162,7 @@ function doPost(event) {
     lock.waitLock(10000);
     if (body.action === 'create') {
       ensureMortalityRateHeader(sheet);
+      ensureFarmHeader(sheet);
       const batch = body.batch;
       const lastRow = sheet.getLastRow();
       const existing = lastRow < 2 ? [] : sheet.getRange(2, 2, lastRow - 1, 3).getValues();
@@ -213,7 +219,7 @@ function withCopyNumbers(rows) {
 
 // Reads the CatchingBreakdown tab for the verification page. Columns are found by header name,
 // so hidden or reordered columns do not matter.
-function readCatchingVerifyRows(sheet) {
+function readCatchingVerifyRows(sheet, batchSheet) {
   const lastRow = sheet.getLastRow();
   const lastColumn = sheet.getLastColumn();
   const values = lastRow < 2 || lastColumn < 1 ? [] : sheet.getRange(1, 1, lastRow, lastColumn).getValues();
@@ -226,6 +232,21 @@ function readCatchingVerifyRows(sheet) {
     totalWeight: column('Total Weight'), totalPrice: column('Total Price'), totalAmount: column('Total Amount'),
     inputDate: column('InputDate', 'Input Date'),
   };
+  const farmByBatchDate = {};
+  const farmsByBatchFarmer = {};
+  const farmsByBatch = {};
+  if (batchSheet && batchSheet.getLastRow() > 1) {
+    batchSheet.getRange(2, 1, batchSheet.getLastRow() - 1, HEADERS.length).getValues().forEach((batchRow) => {
+      const batch = rowToBatch(batchRow);
+      const batchKey = normalizeBatchNumber(batch.batchNumber);
+      const farm = String(batch.farm ?? '').trim();
+      if (!batchKey || !farm) return;
+      farmByBatchDate[batchKey + '|' + batch.inputDate] = farm;
+      const farmerKey = batchKey + '|' + String(batch.farmerName ?? '').trim().toLocaleUpperCase();
+      (farmsByBatchFarmer[farmerKey] || (farmsByBatchFarmer[farmerKey] = new Set())).add(farm);
+      (farmsByBatch[batchKey] || (farmsByBatch[batchKey] = new Set())).add(farm);
+    });
+  }
   if (c.date < 0 || c.batchNumber < 0 || c.billNo < 0 || c.totalNob < 0 || c.totalWeight < 0 || c.totalPrice < 0 || c.totalAmount < 0) {
     throw new Error('CatchingBreakdown needs Date, Batch No, Bill No, Total NOB, Total Weight, Total Price and Total Amount columns in row 1.');
   }
@@ -235,11 +256,19 @@ function readCatchingVerifyRows(sheet) {
       const dateValue = row[c.date];
       const date = dateValue instanceof Date ? asIsoDate(dateValue) : String(dateValue ?? '').slice(0, 10);
       const inputValue = c.inputDate < 0 ? '' : row[c.inputDate];
+      const inputDate = inputValue instanceof Date ? asIsoDate(inputValue) : String(inputValue ?? '').slice(0, 10);
+      const batchNumber = stringCell(row, c.batchNumber).trim();
+      const batchKey = normalizeBatchNumber(batchNumber);
+      const farmerName = stringCell(row, c.farmerName);
+      const farmerKey = batchKey + '|' + farmerName.trim().toLocaleUpperCase();
+      const matchingFarmsByFarmer = farmsByBatchFarmer[farmerKey];
+      const matchingFarms = farmsByBatch[batchKey];
       return {
         date: date,
-        inputDate: inputValue instanceof Date ? asIsoDate(inputValue) : String(inputValue ?? '').slice(0, 10),
-        farmerName: stringCell(row, c.farmerName),
-        batchNumber: stringCell(row, c.batchNumber).trim(),
+        inputDate: inputDate,
+        farmerName: farmerName,
+        farm: farmByBatchDate[batchKey + '|' + inputDate] || (matchingFarmsByFarmer && matchingFarmsByFarmer.size === 1 ? Array.from(matchingFarmsByFarmer)[0] : '') || (matchingFarms && matchingFarms.size === 1 ? Array.from(matchingFarms)[0] : ''),
+        batchNumber: batchNumber,
         customerName: stringCell(row, c.customerName),
         billNo: stringCell(row, c.billNo).trim(),
         totalNob: numericCell(row, c.totalNob),
@@ -698,6 +727,18 @@ function ensureMortalityRateHeader(sheet) {
   }
   if (normalizeHeader(header) !== normalizeHeader('mortalityRate')) {
     throw new Error('The BuyBackBatches sheet needs a mortalityRate header in column O.');
+  }
+}
+
+function ensureFarmHeader(sheet) {
+  const column = HEADERS.indexOf('farm') + 1;
+  const header = String(sheet.getRange(1, column).getDisplayValue() || '').trim();
+  if (!header) {
+    sheet.getRange(1, column).setValue('farm');
+    return;
+  }
+  if (normalizeHeader(header) !== normalizeHeader('farm')) {
+    throw new Error('The BuyBackBatches sheet needs a farm header in column P.');
   }
 }
 

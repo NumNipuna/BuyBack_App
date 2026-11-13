@@ -26,6 +26,7 @@ export type CatchingVerifyRow = {
   date: string;
   inputDate: string;
   farmerName: string;
+  farm?: string;
   batchNumber: string;
   customerName: string;
   billNo: string;

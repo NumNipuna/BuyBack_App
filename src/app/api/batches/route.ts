@@ -6,6 +6,7 @@ import { createSheetBatch, listSheetBatches } from "@/lib/google-sheets";
 const returningColumns = `
   id::text AS id,
   input_date::text AS input_date,
+  farm,
   farmer_name,
   batch_number,
   brand,
@@ -46,18 +47,23 @@ export async function POST(request: Request) {
   try {
     const body = await request.json();
     const inputDate = String(body.inputDate ?? "");
+    const farmValue = String(body.farmNumber ?? "").trim();
+    const farmMatch = farmValue.match(/^(?:Farm\s*)?(\d+)$/i);
+    const farmNumber = farmMatch ? Number(farmMatch[1]) : Number.NaN;
+    const farm = `Farm ${farmNumber}`;
     const farmerName = String(body.farmerName ?? "").trim().toLocaleUpperCase("en-US");
     const batchNumber = String(body.batchNumber ?? "").trim().toLocaleUpperCase("en-US");
     const brand = String(body.brand ?? "").trim().toLocaleUpperCase("en-US");
     const inputChicks = Number(body.inputChicks);
 
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(inputDate) || !farmerName || !batchNumber || !brand || !Number.isInteger(inputChicks) || inputChicks < 1) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(inputDate) || !Number.isSafeInteger(farmNumber) || farmNumber < 1 || !farmerName || !batchNumber || !brand || !Number.isInteger(inputChicks) || inputChicks < 1) {
       return Response.json({ error: "Please provide valid batch details." }, { status: 400 });
     }
 
     if (process.env.DATA_STORE === "google_sheets") {
       const batch = await createSheetBatch({
         inputDate,
+        farm,
         farmerName,
         batchNumber,
         brand,
@@ -75,10 +81,10 @@ export async function POST(request: Request) {
     }
 
     const result = await db.query<BatchRow>(`
-      INSERT INTO public.buyback_batches (input_date, farmer_name, batch_number, brand, input_chicks)
-      VALUES ($1, $2, $3, $4, $5)
+      INSERT INTO public.buyback_batches (input_date, farm, farmer_name, batch_number, brand, input_chicks)
+      VALUES ($1, $2, $3, $4, $5, $6)
       RETURNING ${returningColumns}
-    `, [inputDate, farmerName, batchNumber, brand, inputChicks]);
+    `, [inputDate, farm, farmerName, batchNumber, brand, inputChicks]);
 
     return Response.json({ batch: toBatchRecord(result.rows[0]) }, { status: 201 });
   } catch (error) {

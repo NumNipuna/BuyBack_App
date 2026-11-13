@@ -3,6 +3,7 @@ import type { BatchRecord } from "@/app/batch-store";
 export type BatchRow = {
   id: string | number;
   input_date: string;
+  farm: string | null;
   farmer_name: string;
   batch_number: string;
   brand: string;
@@ -25,6 +26,7 @@ export function toBatchRecord(row: BatchRow): BatchRecord {
   return {
     id: String(row.id),
     inputDate: row.input_date,
+    farm: row.farm ?? undefined,
     farmerName: row.farmer_name,
     batchNumber: row.batch_number,
     brand: row.brand,

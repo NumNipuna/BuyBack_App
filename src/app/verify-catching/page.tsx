@@ -18,7 +18,7 @@ function dateLabel(value: string) {
 
 type EditFields = Pick<CatchingVerifyRow, "date" | "billNo" | "customerName" | "totalNob" | "totalWeight" | "totalPrice" | "totalAmount">;
 type CheckedRow = { row: CatchingVerifyRow; key: string; issues: string[]; verified: boolean; edited: boolean };
-type BatchGroup = { id: string; inputDate: string; batchNumber: string; farmerName: string; rows: CheckedRow[] };
+type BatchGroup = { id: string; inputDate: string; batchNumber: string; farmerName: string; farm: string; rows: CheckedRow[] };
 
 export default function VerifyCatchingPage() {
   const [rows, setRows] = useState<CatchingVerifyRow[]>([]);
@@ -95,7 +95,7 @@ export default function VerifyCatchingPage() {
         issues.push(`Weight × price is ${number.format(row.totalWeight * row.totalPrice)}, but Total Amount is ${number.format(row.totalAmount)}`);
       }
       const id = `${row.inputDate}|${row.batchNumber}`;
-      const group = byBatch.get(id) ?? { id, inputDate: row.inputDate, batchNumber: row.batchNumber, farmerName: row.farmerName, rows: [] };
+      const group = byBatch.get(id) ?? { id, inputDate: row.inputDate, batchNumber: row.batchNumber, farmerName: row.farmerName, farm: row.farm ?? "", rows: [] };
       const key = row.key;
       group.rows.push({ row, key, issues, verified: verifiedKeys.has(key), edited: row.edited });
       byBatch.set(id, group);
@@ -208,6 +208,7 @@ export default function VerifyCatchingPage() {
                     <th scope="col">Input Date</th>
                     <th scope="col">Batch No</th>
                     <th scope="col">Farmer</th>
+                    <th scope="col">Farm</th>
                     <th scope="col" className="verify-check-col"><input type="checkbox" checked={allSelected} disabled={pendingKeys.length === 0} onChange={toggleAll} aria-label="Tick all catching rows that are not verified yet" /></th>
                     <th scope="col">Date</th>
                     <th scope="col">Bill No</th>
@@ -229,6 +230,7 @@ export default function VerifyCatchingPage() {
                             <td className="date-cell" rowSpan={group.rows.length}>{dateLabel(group.inputDate)}</td>
                             <td className="batch-number-cell" rowSpan={group.rows.length}>{group.batchNumber}</td>
                             <td className="farmer-cell" rowSpan={group.rows.length}>{group.farmerName}</td>
+                            <td rowSpan={group.rows.length}>{group.farm || "—"}</td>
                           </>}
                           <td className="verify-check-col"><input type="checkbox" checked={item.verified || selected.has(item.key)} disabled={item.verified} onChange={() => toggle(item.key)} aria-label={`Verify bill ${item.row.billNo}`} /></td>
                           <td className="date-cell">{editing ? <input className="verify-edit-input" type="date" value={item.row.date} onChange={(event) => setField("date", event.target.value)} aria-label="Date" /> : dateLabel(item.row.date)}</td>

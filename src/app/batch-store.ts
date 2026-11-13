@@ -1,6 +1,7 @@
 export type BatchRecord = {
   id: string;
   inputDate: string;
+  farm?: string;
   farmerName: string;
   batchNumber: string;
   brand: string;

@@ -6,6 +6,7 @@ import { updateSheetBatch } from "@/lib/google-sheets";
 const returningColumns = `
   id::text AS id,
   input_date::text AS input_date,
+  farm,
   farmer_name,
   batch_number,
   brand,

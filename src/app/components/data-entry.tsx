@@ -9,6 +9,7 @@ import CopyrightFooter from "./copyright-footer";
 
 type BatchForm = {
   inputDate: string;
+  farmNumber: string;
   farmerName: string;
   batchNumber: string;
   brand: string;
@@ -17,6 +18,7 @@ type BatchForm = {
 
 const emptyForm: BatchForm = {
   inputDate: "",
+  farmNumber: "",
   farmerName: "",
   batchNumber: "",
   brand: "",
@@ -30,6 +32,7 @@ export default function DataEntry() {
   const [knownFarmers, setKnownFarmers] = useState<string[]>([]);
   const [suggestOpen, setSuggestOpen] = useState(false);
   const [activeSuggestion, setActiveSuggestion] = useState(-1);
+  const [farmSuggestOpen, setFarmSuggestOpen] = useState(false);
 
   // Farmer names already in the database, offered as suggestions while typing.
   useEffect(() => {
@@ -87,6 +90,7 @@ export default function DataEntry() {
     setMessage("");
     const normalizedBatch = {
       ...form,
+      farm: `Farm ${Number(form.farmNumber.match(/^(?:Farm\s*)?(\d+)$/i)?.[1])}`,
       farmerName: form.farmerName.trim().toLocaleUpperCase("en-US"),
       batchNumber: form.batchNumber.trim().toLocaleUpperCase("en-US"),
       brand: form.brand.trim().toLocaleUpperCase("en-US"),
@@ -133,7 +137,7 @@ export default function DataEntry() {
               <div className="section-icon"><ClipboardPlus className="icon" aria-hidden /></div>
               <div>
                 <h2 id="form-heading">Batch input data</h2>
-                <p>Fill in the five required fields to register a batch.</p>
+                <p>Fill in the six required fields to register a batch.</p>
               </div>
             </div>
 
@@ -154,6 +158,14 @@ export default function DataEntry() {
                     </ul>}
                   </span>
                   <span className="field-hint">Text is converted to uppercase. Existing farmers are suggested as you type.</span>
+                </label>
+
+                <label className="field-group" htmlFor="farm-number">
+                  <span className="field-label">Farm <span className="required-mark">*</span></span>
+                  <span className="suggest-wrap">
+                    <input id="farm-number" name="farmNumber" type="text" inputMode="numeric" placeholder="Enter farm number" value={form.farmNumber} onFocus={() => { const selected = form.farmNumber.match(/^Farm\s*(\d+)$/i); if (selected) setForm((current) => ({ ...current, farmNumber: selected[1] })); setFarmSuggestOpen(true); }} onChange={(event) => { setForm((current) => ({ ...current, farmNumber: event.target.value })); setFarmSuggestOpen(true); setMessage(""); }} onBlur={() => setFarmSuggestOpen(false)} onKeyDown={(event) => { const match = form.farmNumber.match(/^(\d+)$/); if (event.key === "Enter" && match && Number(match[1]) > 0) { event.preventDefault(); setForm((current) => ({ ...current, farmNumber: `Farm ${Number(match[1])}` })); setFarmSuggestOpen(false); } }} autoComplete="off" role="combobox" aria-expanded={farmSuggestOpen && /^\d+$/.test(form.farmNumber) && Number(form.farmNumber) > 0} aria-controls="farm-suggestions" aria-autocomplete="list" required />
+                    {farmSuggestOpen && (() => { const match = form.farmNumber.match(/^(\d+)$/); return match && Number.isSafeInteger(Number(match[1])) && Number(match[1]) > 0 ? <ul className="suggest-list" id="farm-suggestions" role="listbox"><li role="option" aria-selected="false" onMouseDown={(event) => { event.preventDefault(); setForm((current) => ({ ...current, farmNumber: `Farm ${Number(match[1])}` })); setFarmSuggestOpen(false); }}>Farm {Number(match[1])}</li></ul> : null; })()}
+                  </span>
                 </label>
 
                 <label className="field-group" htmlFor="batch-number">
@@ -178,7 +190,7 @@ export default function DataEntry() {
               <div className="form-divider" />
               <div className="form-actions">
                 <span className="required-hint"><span className="required-mark">*</span> Required fields</span>
-                <button className="primary-button save-button" type="submit" disabled={isSaving || !form.inputDate || !form.farmerName || !form.batchNumber || !form.brand || !form.inputChicks}>
+                <button className="primary-button save-button" type="submit" disabled={isSaving || !form.inputDate || !form.farmNumber || !form.farmerName || !form.batchNumber || !form.brand || !form.inputChicks}>
                   {isSaving ? "Saving…" : "Save batch"} <ArrowRight className="icon" aria-hidden />
                 </button>
               </div>
