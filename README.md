@@ -14,7 +14,7 @@ Use the following credentials to explore the application:
 |---|---|
 | Username | `MIS` |
 | Password | `MIS123` |
-| Access Level | Report Only |
+| Access Level | KPIs & Report Only |
 
 *Note: The demo account provides read-only access. Please do not enter confidential or real operational data.*
 
