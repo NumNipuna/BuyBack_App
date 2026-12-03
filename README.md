@@ -43,7 +43,3 @@ A web portal for the Extension Department to register poultry batches, record ca
 4. Open [http://localhost:3000](http://localhost:3000).
 
 The root route opens the login page. After signing in, the app opens the operations portal. You can also visit `/kpi` directly after signing in.
-
-## Environment variables
-
-`.env*` files are ignored by Git. Keep real passwords, API keys, and database credentials out of commits.
