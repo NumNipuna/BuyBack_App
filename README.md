@@ -1,45 +1,87 @@
 # BuyBack Operations Portal
 
-A web portal for the Extension Department to register poultry batches, record catching results, verify records, and review operational reports and monthly KPIs.
+A web-based operations management portal developed for the Extension Department to register poultry batches, record catching results, verify operational records, and monitor monthly KPIs through interactive dashboards and reports.
+
+## 🌐 Live Demo
+
+**Application:** [Open BuyBack Operations Portal](https://buy-back-app.vercel.app/login)
+
+### Demo Login Credentials
+
+Use the following credentials to explore the application:
+
+| Field | Details |
+|---|---|
+| Username | `MIS` |
+| Password | `MIS123` |
+| Access Level | Report Only |
+
+*Note: The demo account provides read-only access. Please do not enter confidential or real operational data.*
 
 ## Features
 
-- Batch registration and catching data entry
-- Catching record verification
-- Batch reports and breakdowns
-- KPI dashboard with monthly summaries and metric breakdowns
-- Google Sheets as the data store
-- Username and password sign-in with configurable report-only access
+- **Batch Registration** – Register and manage poultry batches.
+- **Catching Data Entry** – Record catching results and operational details.
+- **Record Verification** – Review and verify catching records.
+- **Batch Reports** – Generate batch reports and catching breakdowns.
+- **KPI Dashboard** – Monitor monthly operational KPIs and performance summaries.
+- **Metric Analysis** – Review detailed KPI breakdowns and monthly trends.
+- **Data Management** – Google Sheets integration for data storage.
+- **User Authentication** – Username and password-based authentication.
+- **Role-Based Access** – Configurable report-only access for selected users.
 
-## Tech stack
+## Technology Stack
 
-- Next.js 16 App Router and React 19
-- TypeScript
-- PostgreSQL (`pg`) or Google Apps Script connected to Google Sheets
-- Tailwind CSS 4 and Turbopack
+- **Frontend:** Next.js 16 (App Router), React 19
+- **Language:** TypeScript
+- **Styling:** Tailwind CSS 4
+- **Database / Data Storage:** PostgreSQL (`pg`) or Google Sheets via Google Apps Script
+- **Build Tool:** Turbopack
 
 ## Requirements
 
 - Node.js 20.9 or newer
 - npm
-- Access to a configured PostgreSQL database or Google Sheets Apps Script deployment
+- Access to a configured PostgreSQL database or Google Apps Script deployment
 
-## Run locally
+## Run Locally
 
-1. Clone the repository and install dependencies:
+### 1. Clone the repository
 
-   ```bash
-   npm ci
-   ```
+```bash
+git clone YOUR_REPOSITORY_URL
+cd BuyBack_App
+```
 
-2. Create `.env.local` in the project root. Add the required data store settings and login settings shown below.
+### 2. Install dependencies
 
-3. Start the development server:
+```bash
+npm ci
+```
 
-   ```bash
-   npm run dev
-   ```
+### 3. Configure environment variables
 
-4. Open [http://localhost:3000](http://localhost:3000).
+Create a `.env.local` file in the project root and configure the required database/API and authentication settings.
 
-The root route opens the login page. After signing in, the app opens the operations portal. You can also visit `/kpi` directly after signing in.
+Refer to `.env.example` for the required environment variables.
+
+### 4. Start the development server
+
+```bash
+npm run dev
+```
+
+### 5. Open the application
+
+Visit [http://localhost:3000](http://localhost:3000).
+
+The root route opens the login page. After authentication, users can access the operations portal and KPI dashboard at `/kpi`.
+
+## Project Purpose
+
+This project aims to streamline poultry batch operations, improve catching record management, simplify operational reporting, and provide better visibility into monthly performance through KPI monitoring.
+
+---
+
+**Developed for:** Extension Department  
+**Project:** BuyBack Operations Portal
