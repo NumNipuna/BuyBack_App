@@ -1,11 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { SESSION_COOKIE, verifySessionToken } from "@/lib/session";
 import { canEnterData } from "@/lib/permissions";
+import { TEMPORARY_AUTH_BYPASS } from "@/lib/auth-config";
 
 const dataEntryPages = ["/entry", "/catching", "/verify-catching"];
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
+
+  if (TEMPORARY_AUTH_BYPASS) {
+    if (pathname === "/" || pathname === "/login") {
+      return NextResponse.redirect(new URL("/kpi", request.url));
+    }
+    return NextResponse.next();
+  }
+
   const username = verifySessionToken(request.cookies.get(SESSION_COOKIE)?.value)?.username;
 
   // The app always opens on the sign-in page, even if an old session cookie is still around.
