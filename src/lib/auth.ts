@@ -8,6 +8,7 @@ function configuredUsers(): AppUser[] {
   return [
     { username: process.env.APP_USER_1 ?? "", password: process.env.APP_PASSWORD_1 ?? "" },
     { username: process.env.APP_USER_2 ?? "", password: process.env.APP_PASSWORD_2 ?? "" },
+    { username: process.env.APP_USER_3 ?? "", password: process.env.APP_PASSWORD_3 ?? "" },
   ].filter((user) => user.username.length > 0 && user.password.length > 0);
 }
 

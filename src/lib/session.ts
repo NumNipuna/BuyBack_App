@@ -6,7 +6,7 @@ export const SESSION_MAX_AGE_SECONDS = 8 * 60 * 60;
 type SessionData = { username: string; expiresAt: number };
 
 function isConfiguredUser(username: string): boolean {
-  return [process.env.APP_USER_1, process.env.APP_USER_2].some((user) => user === username);
+  return [process.env.APP_USER_1, process.env.APP_USER_2, process.env.APP_USER_3].some((user) => user === username);
 }
 
 export function createSessionToken(username: string): string | null {
