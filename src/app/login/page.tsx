@@ -61,7 +61,7 @@ export default function LoginPage() {
         <form className="lp-login-form" onSubmit={handleSubmit}>
           <label className="lp-field" htmlFor="username">
             <span>Username</span>
-            <input id="username" name="username" type="text" value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" required autoFocus />
+            <input id="username" name="username" type="text" value={username} onChange={(event) => setUsername(event.target.value)} autoComplete="username" suppressHydrationWarning required autoFocus />
           </label>
           <div className="lp-field">
             <label htmlFor="password">Password</label>
